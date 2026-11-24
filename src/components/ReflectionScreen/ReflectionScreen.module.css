@@ -1,0 +1,195 @@
+/* Pantalla Reflexion: frame 91:719 de Figma. */
+.screen {
+  position: relative;
+  width: 100%;
+  max-width: var(--screen-width);
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  overflow: hidden;
+  background: linear-gradient(to bottom, #1a1a42, #232357);
+}
+
+.montanas {
+  position: absolute;
+  top: 86.68%;
+  left: -16.34%;
+  width: 133.18%;
+  height: 36.08%;
+  max-width: none;
+}
+
+/* La flecha forma parte del contenido: se desplaza con el scroll.
+   Solo mientras el teclado está abierto se ancla para no perderla. */
+.backWrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.backWrapperFijo {
+  position: fixed;
+  width: 100%;
+  max-width: var(--screen-width);
+  margin: 0 auto;
+}
+
+.back {
+  position: absolute;
+  top: 33.64px;
+  left: 9.47%;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.back img {
+  width: 100%;
+  height: 100%;
+}
+
+/* Contenido desplazable, como el "cuadro de cajas" de la Home en Figma. */
+.scrollArea {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.scrollArea::-webkit-scrollbar {
+  display: none;
+}
+
+/* Foto y caja en flujo: separacion fija de 26.98px (medida en Figma).
+   Los cuatro bloques (foto, reflexion, compartir y botones) comparten ancho. */
+.contenido {
+  position: relative;
+  padding: 101.87px 0 130px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26.98px;
+}
+
+.foto,
+.cajaEditar {
+  width: min(364px, calc(100% - 28px));
+}
+
+/* La fila de compartir trae un ancho fijo propio; aquí se ajusta al bloque. */
+.cajaEditar > div {
+  width: 100%;
+}
+
+.foto {
+  position: relative;
+  padding: 19px 15px;
+  border: 1.5px solid var(--color-blanco);
+  border-radius: 10px;
+}
+
+/* El marco adopta la forma de la foto: horizontal o vertical. */
+.foto img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--proporcion-foto, 0.774);
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.cajaEditar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+.cajaReflexion {
+  position: relative;
+  width: 100%;
+  height: 166.322px;
+  padding: 26px;
+  border: 0.5px solid rgba(255, 255, 255, 0.38);
+  border-radius: 10px;
+  background: var(--color-azul-3);
+  box-shadow: var(--shadow-sutil);
+}
+
+.cajaReflexion p {
+  margin: 0;
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 16px / 1 var(--font-body);
+}
+
+.texto {
+  width: 100%;
+  height: 92px;
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--color-blanco);
+  font: var(--fw-light) 14px / 1.4 var(--font-body);
+}
+
+.texto::placeholder {
+  color: var(--color-beige);
+  opacity: 1;
+}
+
+.iconoEscribir {
+  position: absolute;
+  right: 26px;
+  bottom: 26px;
+  width: 22.386px;
+  height: 21.455px;
+}
+
+.botones {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  width: 100%;
+}
+
+/* Cada botón ocupa la mitad del bloque, para que casen con la foto y la caja. */
+.botones > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.botones img {
+  width: 19.334px;
+  height: 19.334px;
+}
+
+.navWrapper {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--screen-width);
+  display: flex;
+  justify-content: center;
+  padding-bottom: 8px;
+  pointer-events: none;
+}
+
+.navWrapper > * {
+  pointer-events: auto;
+}

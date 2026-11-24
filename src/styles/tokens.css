@@ -1,0 +1,115 @@
+/**
+ * CENIT design tokens
+ * Traduccion de los estilos con nombre de Figma a variables CSS.
+ * NO editar los valores a mano: vienen del archivo de diseno.
+ */
+
+:root {
+  /* Colores */
+  --color-burdeos-oscuro: #591604;
+  --color-destacado-oscuro: #350c01;
+  --color-beige: #cfc4b8;
+  --color-azul-claro: #9090ad;
+  --color-azul-fondo: #212151;
+  --color-azul-3: #2e2e60;
+  --color-azul-2: #29295a;
+  --color-azul-profundo: #1e1e4b;
+  --color-calendario-morado: #582261;
+  --color-calendario-naranja: #ee7449;
+  --color-perfil-inicio: rgba(224, 122, 95, 0.95);
+  --color-perfil-medio: #1f1f4c;
+  --color-perfil-fin: #232357;
+  --color-tarjeta-fondo: rgba(49, 49, 104, 0.2);
+  --color-calendario-fondo: rgba(30, 30, 77, 0.2);
+  --color-borde-sutil: rgba(255, 255, 255, 0.17);
+  --color-blanco: #ffffff;
+  --color-gris-claro: #d9d9d9;
+
+  /* Colores de la pantalla Amigos social (extraidos de Figma) */
+  --color-amigos-inicio: #1a1a40;
+  --color-amigos-fin: #232357;
+  --color-amigos-caja: rgba(46, 46, 96, 0.2);
+  --color-amigos-caja-camara: rgba(27, 27, 67, 0.4);
+  --color-amigos-via: #cc52a3;
+
+  /* Degradados (extraidos de Figma) */
+  --gradient-foto-oscuro: linear-gradient(
+    to bottom,
+    rgba(217, 217, 217, 0) 32.212%,
+    var(--color-azul-profundo) 100%
+  );
+  --gradient-calendario-atardecer: linear-gradient(
+    to bottom,
+    var(--color-calendario-morado) 27.885%,
+    var(--color-calendario-naranja) 100%
+  );
+  --gradient-perfil: linear-gradient(
+    to bottom,
+    var(--color-perfil-inicio) 0%,
+    var(--color-perfil-medio) 23.558%,
+    var(--color-perfil-fin) 100%
+  );
+  --gradient-amigos: linear-gradient(
+    to bottom,
+    var(--color-amigos-inicio) 0%,
+    var(--color-amigos-fin) 100%
+  );
+  --gradient-amigos-avatar: linear-gradient(
+    to bottom,
+    var(--color-calendario-morado) 0%,
+    var(--color-amigos-via) 47.115%,
+    var(--color-calendario-naranja) 99.99%
+  );
+
+  /* Tipografia */
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-display: "Lora", Georgia, serif;
+  --font-aboreto: "Aboreto", "Lora", Georgia, serif;
+
+  --fw-light: 300;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  --fs-titulo-grande: 75px;
+  --fs-titulo-seccion: 24px;
+  --fs-titulo-calendario: 20px;
+  --fs-caption: 20px;
+  --fs-caption-small: 17px;
+  --fs-reflexion: 16px;
+  --fs-lugar: 15px;
+  --fs-cuerpo: 14px;
+  --fs-camara: 15px;
+  --fs-nubes: 13px;
+  --fs-fecha: 11px;
+
+  /* Radios y sombras */
+  --radius-card: 10px;
+  --shadow-sutil: 0 4px 2px rgba(0, 0, 0, 0.25);
+  --glass-blur: 4px;
+
+  /* Medidas de referencia del diseno */
+  --screen-width: 440px;
+  --screen-height: 956px;
+}
+
+/* Estilos de texto con nombre de Figma */
+.text-titulo-grande { font: var(--fw-regular) var(--fs-titulo-grande) / 1 var(--font-display); }
+.text-titulo-seccion { font: var(--fw-semibold) var(--fs-titulo-seccion) / 1 var(--font-display); }
+.text-titulo-calendario { font: var(--fw-semibold) var(--fs-titulo-calendario) / 1 var(--font-display); }
+.text-caption { font: var(--fw-semibold) var(--fs-caption) / 1 var(--font-body); }
+.text-caption-small { font: var(--fw-semibold) var(--fs-caption-small) / 1 var(--font-body); }
+.text-reflexion { font: var(--fw-semibold) var(--fs-reflexion) / 1 var(--font-body); }
+.text-lugar { font: var(--fw-semibold) var(--fs-lugar) / 1 var(--font-body); }
+.text-fecha { font: var(--fw-semibold) var(--fs-fecha) / 1 var(--font-body); }
+.text-tarde { font: var(--fw-regular) var(--fs-reflexion) / 1 var(--font-body); }
+.text-tarjeta { font: var(--fw-regular) var(--fs-reflexion) / 1 var(--font-body); }
+.text-cuerpo { font: var(--fw-regular) var(--fs-cuerpo) / 1 var(--font-body); }
+.text-cuerpo-light { font: var(--fw-light) var(--fs-cuerpo) / 1 var(--font-body); }
+.text-camara { font: var(--fw-medium) var(--fs-camara) / 1 var(--font-body); }
+.text-nubes { font: var(--fw-medium) var(--fs-nubes) / 1 var(--font-body); }
+
+.text-beige { color: var(--color-beige); }
+.text-blanco { color: var(--color-blanco); }
+.text-azul-claro { color: var(--color-azul-claro); }

@@ -1,0 +1,35 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="592.811" height="351.691" viewBox="0 0 592.811 351.691" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Monta&#195;&#177;as fondo" filter="url(#filter0_f_0_203)">
+<g id="Monta&#195;&#177;a 3">
+<use xlink:href="#stroke0_0_203" fill="#E07A5F" fill-opacity="0.95"/>
+<mask id="stroke1_0_203" fill="white">
+<use xlink:href="#stroke0_0_203"/>
+</mask>
+<path d="M53.9553 307.77C53.9553 241.583 51.0414 27.3572 61.6857 3.4C195.573 28.9311 346.759 63.6129 402.805 63.6129C458.85 63.6129 431.794 67.8001 513.936 72.8799L513.418 344.502C474.282 352.396 429.735 336.476 384.445 336.476C205.731 336.476 53.9553 363.11 53.9553 307.77Z" stroke-width="2" stroke="white" mask="url(#stroke1_0_203)"/>
+</g>
+<g id="Monta&#195;&#177;a 2">
+<use xlink:href="#stroke2_0_203" fill="#A44A5F" fill-opacity="0.76"/>
+<mask id="stroke3_0_203" fill="white">
+<use xlink:href="#stroke2_0_203"/>
+</mask>
+<path d="M523.54 333.96C523.54 333.96 338.534 339.847 145.512 339.847C59.6401 339.847 64.5132 347.727 64.5132 304.387C64.5132 227.639 58.7839 168.553 58.7839 160.97C195.075 126.749 442.258 88.6425 479.471 53.8019C590.383 -50.0388 523.54 266.228 523.54 333.96Z" stroke-width="2" stroke="white" mask="url(#stroke3_0_203)"/>
+</g>
+<g id="Monta&#195;&#177;a 1">
+<use xlink:href="#stroke4_0_203" fill="#5A2E4D" fill-opacity="0.68"/>
+<mask id="stroke5_0_203" fill="white">
+<use xlink:href="#stroke4_0_203"/>
+</mask>
+<path d="M530.341 301.319C530.341 364.087 428.438 345.818 295.53 345.818C162.623 345.818 49.0411 364.087 49.0411 301.319C49.0411 271.395 -24.7272 125.693 15.3032 105.397C59.2371 83.1219 324.519 201.887 530.341 167.311C663.249 167.311 530.341 238.552 530.341 301.319Z" stroke-width="2" stroke="white" mask="url(#stroke5_0_203)"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_f_0_203" x="-4.52744e-08" y="0" width="592.811" height="351.691" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="1.7" result="effect1_foregroundBlur_0_203"/>
+</filter>
+<path id="stroke0_0_203" d="M513.936 72.8799L513.418 344.502C474.282 352.396 429.735 336.476 384.445 336.476C205.731 336.476 53.9553 363.11 53.9553 307.77C53.9553 241.583 51.0414 27.3572 61.6857 3.4C195.573 28.9311 346.759 63.6129 402.805 63.6129C458.85 63.6129 431.794 67.8001 513.936 72.8799Z"/>
+<path id="stroke2_0_203" d="M523.54 333.96C523.54 333.96 338.534 339.847 145.512 339.847C59.6401 339.847 64.5132 347.727 64.5132 304.387C64.5132 227.639 58.7839 168.553 58.7839 160.97C195.075 126.749 442.258 88.6425 479.471 53.8019C590.383 -50.0388 523.54 266.228 523.54 333.96Z"/>
+<path id="stroke4_0_203" d="M530.341 301.319C530.341 364.087 428.438 345.818 295.53 345.818C162.623 345.818 49.0411 364.087 49.0411 301.319C49.0411 271.395 -24.7272 125.693 15.3032 105.397C59.2371 83.1219 324.519 201.887 530.341 167.311C663.249 167.311 530.341 238.552 530.341 301.319Z"/>
+</defs>
+</svg>

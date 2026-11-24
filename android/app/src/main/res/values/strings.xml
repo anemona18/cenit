@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CENIT</string>
+    <string name="title_activity_main">CENIT</string>
+    <string name="package_name">com.anafernandez.cenit</string>
+    <string name="custom_url_scheme">com.anafernandez.cenit</string>
+</resources>

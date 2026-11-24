@@ -1,0 +1,380 @@
+/* Pantalla mapa: frame 61:4718 de Figma, con teselas reales de OpenStreetMap. */
+
+.screen {
+  position: relative;
+  width: 100%;
+  max-width: var(--screen-width);
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  overflow: hidden;
+  background: #5b3044;
+}
+
+/* El mapa ocupa toda la pantalla; el menu va encima, como en el diseno. */
+.mapa {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #5b3044;
+  font-family: var(--font-body);
+}
+
+/* Filtro SVG definido en el componente: burdeos Figma + letras claras. */
+.filtro {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+:global(.leaflet-tile-pane) {
+  filter: url(#cenit-burdeos);
+}
+
+/* Atribucion de OpenStreetMap, discreta y legible, lejos del menu. */
+:global(.leaflet-bottom.leaflet-right) {
+  bottom: auto;
+  top: 0;
+}
+
+:global(.leaflet-control-attribution) {
+  margin: 8px 10px 0 0 !important;
+  padding: 4px 8px !important;
+  border-radius: 8px;
+  background: rgba(26, 26, 64, 0.84) !important;
+  color: #fff !important;
+  font: 400 11px/1.4 var(--font-body) !important;
+}
+
+:global(.leaflet-control-attribution a) {
+  color: #fff !important;
+  text-decoration: underline;
+}
+
+/* Estado honesto de la ubicacion; nunca muestra un lugar inventado. */
+.estado {
+  position: absolute;
+  top: 16px;
+  left: 14px;
+  z-index: 650;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 170px);
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(26, 26, 64, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+}
+
+.estadoPunto {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-beige);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16);
+}
+
+.estadoSinPunto {
+  background: var(--color-gris-claro);
+  box-shadow: none;
+}
+
+.estadoTexto {
+  font: 600 14px/1.3 var(--font-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.estadoTotal {
+  flex: none;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  font: 400 12px/1.3 var(--font-body);
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* Marcador de foto. SVG y medidas copiados de "etiqueta mapa amigos". */
+:global(.marcador-cenit) {
+  border: 0;
+  background: transparent;
+}
+
+:global(.marcador-cenit .conjunto) {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+:global(.marcador-cenit .burbuja) {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 5px 7px rgba(20, 10, 25, 0.42));
+}
+
+:global(.marcador-cenit .burbuja svg) {
+  position: absolute;
+  inset: 0;
+  width: 80px;
+  height: 85px;
+}
+
+:global(.marcador-cenit .burbuja img) {
+  position: absolute;
+  top: 9.7px;
+  left: 11px;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* Pestaña centrada arriba para elegir mis fotos o las de mis amigos. */
+.pestanas {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  z-index: 650;
+  display: flex;
+  transform: translateX(-50%);
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(26, 26, 64, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.pestana {
+  min-width: 96px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  font: 500 14px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.pestanaActiva {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-weight: 600;
+}
+
+/*
+ * Ficha "Caja datos perfil" (51:2964): 235x100, blanco al 81%, radio 10 y
+ * glass de Figma (radius 4, refracción 80, profundidad 20, luz -45 al 80%).
+ * Leaflet no añade ni borde ni punta: la tarjeta dibuja su propia forma.
+ */
+:global(.popup-cenit .leaflet-popup-content-wrapper) {
+  padding: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+}
+
+:global(.popup-cenit .leaflet-popup-tip) {
+  display: none;
+}
+
+:global(.popup-cenit .leaflet-popup-content) {
+  margin: 0;
+}
+
+:global(.ficha) {
+  position: relative;
+  width: 235px;
+  height: 100px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.81);
+  -webkit-backdrop-filter: blur(4px) saturate(160%);
+  backdrop-filter: blur(4px) saturate(160%);
+  box-shadow:
+    0 10px 20px rgba(26, 26, 64, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 1px 0 0 rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.14);
+  color: #000;
+  cursor: pointer;
+}
+
+:global(.fichaAvatar img) {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+:global(.ficha::before) {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 235, 220, 0.09) 28%,
+    rgba(220, 235, 255, 0.06) 45%,
+    rgba(255, 255, 255, 0) 70%
+  );
+}
+
+/* Foto cuadrada: 72x72 en (13,14), radio 5. Al tocarla abre el momento. */
+:global(.fichaFoto) {
+  position: absolute;
+  top: 14px;
+  left: 13px;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  overflow: hidden;
+}
+
+:global(.fichaFoto img) {
+  width: 72px;
+  height: 72px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+/* Bloque de datos: 117x70 en (97,15), como en el componente. */
+:global(.fichaDatos) {
+  position: absolute;
+  top: 15px;
+  left: 97px;
+  width: 117px;
+  height: 70px;
+}
+
+:global(.fichaPerfil) {
+  position: relative;
+  width: 97px;
+  height: 20px;
+}
+
+:global(.fichaAvatar) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: #6e3a49;
+}
+
+:global(.fichaSiglas) {
+  position: absolute;
+  top: 4px;
+  left: 2px;
+  width: 17px;
+  color: #fff;
+  font: 700 10px/12px var(--font-body);
+  text-align: center;
+}
+
+:global(.fichaNombre) {
+  position: absolute;
+  top: 4px;
+  left: 26px;
+  display: block;
+  width: 71px;
+  color: #000;
+  font: 600 11px/13px var(--font-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:global(.fichaLugar) {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  width: 121px;
+  color: #000;
+  font: 400 15px/19px var(--font-display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:global(.fichaDispositivo) {
+  position: absolute;
+  top: 55px;
+  left: 0;
+  display: flex;
+  width: 117px;
+  height: 16px;
+  align-items: center;
+  gap: 4px;
+  color: #565656;
+  font: 400 13px/16px var(--font-body);
+}
+
+:global(.fichaDispositivo img) {
+  width: 15px;
+  height: 14px;
+  flex: none;
+}
+
+:global(.fichaDispositivo span) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:global(.ficha:focus-visible) {
+  outline: 2px solid var(--color-burdeos-oscuro);
+  outline-offset: 3px;
+}
+
+/* La "x" mide 24px como en Figma, con área táctil de 44px. */
+:global(.fichaCerrar) {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #000;
+  font: 200 24px/29px var(--font-body);
+}
+
+/* El menu debe quedar por encima del mapa, los marcadores y los popups. */
+.navWrapper {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  z-index: 1100;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--screen-width);
+  display: flex;
+  justify-content: center;
+  padding-bottom: 8px;
+  pointer-events: none;
+}
+
+.navWrapper > * {
+  pointer-events: auto;
+}

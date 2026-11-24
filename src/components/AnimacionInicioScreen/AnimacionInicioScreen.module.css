@@ -1,0 +1,148 @@
+/* Diseño de los frames "Inicio 1-5" de Figma, con movimiento continuo propio:
+ * los dos círculos pequeños dan una vuelta lenta por la línea del círculo
+ * grande, mientras el título CENIT aparece poco a poco en el centro. */
+.pantalla {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(to bottom, #232357 0%, #1a1a40 100%);
+}
+
+.escena {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+}
+
+/* Centro de la composición: (220, 502) sobre el frame de 440 x 956. */
+.centro {
+  position: absolute;
+  left: 50%;
+  top: 52.5%;
+  width: 0;
+  height: 0;
+}
+
+/* Círculo grande: 346 x 345, trazo blanco ~2, sin relleno. */
+.arcoGrande {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 78.64cqw;
+  height: 78.64cqw;
+  transform: translate(-50%, -50%);
+  border: max(1.5px, 0.45cqw) solid var(--color-blanco);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+/* Órbita del mismo radio que el círculo grande: los círculos pequeños
+ * pasan justo por su línea fina. El centrado y la rotación se hacen en
+ * elementos distintos para que el giro no desplace la órbita. */
+.orbita {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 78.64cqw;
+  height: 78.64cqw;
+  transform: translate(-50%, -50%);
+}
+
+.giroSol,
+.giroResplandor {
+  position: absolute;
+  inset: 0;
+  animation: girar 3200ms linear both;
+}
+
+/* El resplandor va unos grados por delante del sol para que se vean los dos. */
+.giroResplandor {
+  animation-name: girarResplandor;
+}
+
+/* Sol: 87 x 86 con trazo blanco y punto interior de 43 x 43. */
+.sol {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 19.77cqw;
+  height: 19.77cqw;
+  transform: translate(-50%, -50%);
+  border: max(1.5px, 0.45cqw) solid var(--color-blanco);
+  border-radius: 50%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.punto {
+  width: 49.43%;
+  height: 49.43%;
+  border-radius: 50%;
+  background: var(--color-blanco);
+}
+
+/* Resplandor coral #E07A5F, 193 x 193 con desenfoque suave. */
+.resplandor {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 43.86cqw;
+  height: 43.86cqw;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #e07a5f;
+  filter: blur(clamp(45px, 20cqw, 90px));
+}
+
+/* Título CENIT en Aboreto Regular 40px, en el centro y apareciendo poco a poco. */
+.titulo {
+  position: absolute;
+  left: 0;
+  top: -1.5cqw;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  color: var(--color-blanco);
+  font: 400 clamp(28px, 9.09cqw, 44px) / 1 var(--font-aboreto);
+  letter-spacing: 0.02em;
+  opacity: 0;
+  animation: aparecer 3200ms ease-in both;
+}
+
+@keyframes girar {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes girarResplandor {
+  from {
+    rotate: 22deg;
+  }
+  to {
+    rotate: 382deg;
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .giroSol,
+  .giroResplandor,
+  .titulo {
+    animation-duration: 1ms;
+  }
+}

@@ -1,0 +1,84 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    /* Perfiles públicos dentro de la app: solo nombre y apodo, nunca correo. */
+    match /perfiles/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    function esAmistad(datos) {
+      return request.auth != null &&
+        (request.auth.uid == datos.uidA || request.auth.uid == datos.uidB);
+    }
+
+    function otraPersona(datos) {
+      return request.auth.uid == datos.uidA ? datos.uidB : datos.uidA;
+    }
+
+    function invitacionAceptada(id, otroUid) {
+      let invitacion = get(/databases/$(database)/documents/invitaciones/$(id));
+      return invitacion.data.estado in ['pendiente', 'aceptada'] &&
+        invitacion.data.paraUid == request.auth.uid &&
+        invitacion.data.deUid == otroUid;
+    }
+
+    /* Invitaciones por nombre o apodo. Solo las ve quien las envía o recibe. */
+    match /invitaciones/{id} {
+      allow get: if request.auth != null &&
+        (resource == null ||
+         request.auth.uid == resource.data.deUid ||
+         request.auth.uid == resource.data.paraUid);
+      allow list: if request.auth != null && request.auth.uid == resource.data.paraUid;
+      allow create: if request.auth != null &&
+        request.auth.uid == request.resource.data.deUid &&
+        request.resource.data.paraUid != request.auth.uid &&
+        request.resource.data.deNombre is string &&
+        request.resource.data.paraNombre is string &&
+        request.resource.data.estado == 'pendiente' &&
+        exists(/databases/$(database)/documents/perfiles/$(request.resource.data.paraUid));
+      allow update: if request.auth != null &&
+        request.auth.uid == resource.data.paraUid &&
+        request.resource.data.estado in ['aceptada', 'rechazada'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'actualizado']);
+      allow delete: if request.auth != null &&
+        (request.auth.uid == resource.data.deUid ||
+         request.auth.uid == resource.data.paraUid);
+    }
+
+    /* Solo se crea al aceptar una invitación: nadie puede inventarse amistades. */
+    match /amistades/{id} {
+      allow get, list: if esAmistad(resource.data);
+      allow create: if request.auth != null &&
+        esAmistad(request.resource.data) &&
+        request.resource.data.uidA != request.resource.data.uidB &&
+        request.resource.data.invitacionId is string &&
+        invitacionAceptada(request.resource.data.invitacionId, otraPersona(request.resource.data));
+      allow delete: if esAmistad(resource.data);
+    }
+
+    /* Todo lo de la cuenta sigue siendo privado de su dueño. */
+    match /usuarios/{uid}/{documento=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    function sonAmigos(otroUid) {
+      return request.auth != null && (
+        exists(/databases/$(database)/documents/amistades/$(request.auth.uid + '_' + otroUid)) ||
+        exists(/databases/$(database)/documents/amistades/$(otroUid + '_' + request.auth.uid))
+      );
+    }
+
+    /* Un amigo puede leer las fotos compartidas y dar me gusta o comentar.
+     * No puede cambiar la foto, la reflexión ni borrarla. */
+    match /usuarios/{uid}/tomas/{tomaId} {
+      allow read: if (request.auth != null && request.auth.uid == uid) ||
+        (request.auth != null && resource.data.compartir == true && sonAmigos(uid));
+      allow update: if (request.auth != null && request.auth.uid == uid) ||
+        (request.auth != null && resource.data.compartir == true &&
+         resource.data.compartir == request.resource.data.compartir &&
+         sonAmigos(uid) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'comentariosAmigos']));
+    }
+  }
+}

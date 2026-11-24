@@ -1,0 +1,191 @@
+/* Frames "Onboarding 1-3" de Figma (440 x 956). */
+.pantalla {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+  background-color: #fff;
+  background-size: cover;
+  background-position: center;
+}
+
+/* Arco grande del fondo: 715 x 1020 con trazo blanco, situado en (-138, 213). */
+.arco {
+  position: absolute;
+  left: -31.36cqw;
+  top: 22.28%;
+  width: 162.5cqw;
+  height: 231.8cqw;
+  border: max(1.5px, 0.45cqw) solid var(--color-blanco);
+  border-radius: 50%;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* Sol decorativo: 87 x 87 con trazo blanco y punto interior de 43 x 43. */
+.solDecorativo {
+  position: absolute;
+  width: 19.77cqw;
+  height: 19.77cqw;
+  border: max(1.5px, 0.45cqw) solid var(--color-blanco);
+  border-radius: 50%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: left 500ms ease-out, top 500ms ease-out;
+}
+
+/* Punto interior del sol: 43 x 43 sobre 87 x 87, blanco sólido. */
+.puntoSol {
+  width: 49.43%;
+  height: 49.43%;
+  border-radius: 50%;
+  background: var(--color-blanco);
+}
+
+.saltar {
+  position: absolute;
+  right: 3%;
+  top: 1.5%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 2cqw;
+  border: 0;
+  background: transparent;
+  color: var(--color-blanco);
+  font-size: clamp(14px, 3.64cqw, 17px);
+  font-weight: var(--fw-regular);
+}
+
+.saltarOscuro {
+  color: #2d2a32;
+}
+
+/* Las tres tarjetas se deslizan horizontalmente; la activa queda centrada. */
+.carrusel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 42.26%;
+  height: 47.7cqw;
+  overflow: hidden;
+}
+
+.tarjeta {
+  position: absolute;
+  top: 0;
+  width: 84.1cqw;
+  height: 47.7cqw;
+  transform: translateX(-50%);
+  border-radius: 10px;
+  box-sizing: border-box;
+  padding: 3.8cqw 2cqw 0;
+  text-align: center;
+  transition: left 500ms ease-out;
+}
+
+/* Fondos y desenfoque de cristal de las cajas de Figma. */
+.tarjetaOscura {
+  background: rgba(33, 33, 82, 0.39);
+  color: var(--color-blanco);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.tarjetaClara {
+  background: rgba(218, 218, 218, 0.2);
+  color: #2d2a32;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12.7cqw;
+  margin-bottom: 5cqw;
+}
+
+/* Iconos exportados de Figma: 60 x 54 sobre 440 x 956. */
+.iconoImagen {
+  width: 13.86cqw;
+  height: auto;
+}
+
+.titulo {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(20px, 5.63cqw, 26px);
+  line-height: 1.25;
+}
+
+.texto {
+  margin: 4.8cqw 0 0;
+  font-family: var(--font-body);
+  font-weight: var(--fw-regular);
+  font-size: clamp(15px, 4.22cqw, 19px);
+  line-height: 1.35;
+}
+
+/* Tres puntos de 13 px separados 13 px, a la altura del frame 745. */
+.puntos {
+  position: absolute;
+  left: 50%;
+  top: 78.6%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2.95cqw;
+}
+
+.punto {
+  width: 2.95cqw;
+  height: 2.95cqw;
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 50%;
+  background: var(--color-blanco);
+  opacity: 0.5;
+}
+
+.puntoActivo {
+  opacity: 1;
+}
+
+/* Botón principal: 312 x 61 sobre 440 x 956, píldora. */
+.continuar {
+  position: absolute;
+  left: 50%;
+  top: 82.53%;
+  transform: translateX(-50%);
+  width: 70.9cqw;
+  min-height: 44px;
+  height: 13.86cqw;
+  border: 0;
+  border-radius: 31px;
+  background: rgba(227, 227, 227, 0.17);
+  color: var(--color-blanco);
+  font-size: clamp(17px, 4.69cqw, 22px);
+  font-weight: var(--fw-regular);
+}
+
+.empezar {
+  background: #212151;
+}
+
+.volver {
+  position: absolute;
+  left: 50%;
+  top: 90.5%;
+  transform: translateX(-50%);
+  min-width: 88px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-blanco);
+  font-size: clamp(17px, 4.55cqw, 21px);
+  font-weight: var(--fw-regular);
+}

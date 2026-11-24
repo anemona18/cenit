@@ -1,0 +1,367 @@
+/* Pantalla Perfil: frame 88:494 de Figma. */
+
+.screen {
+  position: relative;
+  width: 100%;
+  max-width: var(--screen-width);
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--gradient-perfil);
+}
+
+.contenido {
+  height: 100%;
+  overflow-y: auto;
+  padding: 54.49px 7.05% 160px 7.275%;
+  scrollbar-width: none;
+}
+
+.contenido::-webkit-scrollbar {
+  display: none;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nombreFoto {
+  display: flex;
+  align-items: center;
+  gap: 31px;
+}
+
+.avatar {
+  width: 87.353px;
+  height: 87.353px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatarIniciales {
+  display: grid;
+  width: 87.353px;
+  height: 87.353px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 50%;
+  background: var(--color-burdeos-oscuro);
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 28px / 1 var(--font-display);
+}
+
+.nombre {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.nombre h1,
+.nombre p {
+  margin: 0;
+}
+
+.nombre h1 {
+  font: var(--fw-regular) clamp(18px, 4.6vw, 22px) / 1.15 var(--font-display);
+  color: var(--color-blanco);
+  overflow-wrap: break-word;
+}
+
+.nombre p {
+  margin-top: 6px;
+  color: var(--color-beige);
+  font: var(--fw-regular) 14px / 1.2 var(--font-body);
+}
+
+.apodo {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--color-blanco);
+  font: var(--fw-regular) 13px / 1 var(--font-body);
+}
+
+.apodo::placeholder {
+  color: var(--color-beige);
+  opacity: 0.85;
+}
+
+.botonAjustes {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ajustes {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.tarjetas {
+  display: flex;
+  gap: 15px;
+  margin-top: 27px;
+}
+
+.tarjeta {
+  display: flex;
+  width: calc((100% - 30px) / 3);
+  height: 82px;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 4px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: var(--color-tarjeta-fondo);
+}
+
+.etiqueta {
+  color: var(--color-beige);
+  font: var(--fw-regular) 16px / 1 var(--font-body);
+  white-space: nowrap;
+}
+
+.valor {
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 24px / 1 var(--font-display);
+  text-align: center;
+}
+
+.lineaSeparacion {
+  display: block;
+  width: 100%;
+  height: 1px;
+  margin: 43px 0 51.55px;
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tituloSeccion {
+  margin: 0;
+  color: var(--color-blanco);
+  font: var(--fw-regular) 24px / 22px var(--font-display);
+}
+
+.calendario {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: var(--color-calendario-fondo);
+  overflow: hidden;
+}
+
+.cabeceraCalendario {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.flecha {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.flecha img {
+  width: 100%;
+  height: 100%;
+}
+
+.mes {
+  flex: 1 1 0;
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 20px / 1 var(--font-display);
+  text-align: center;
+}
+
+.lineaCalendario {
+  display: block;
+  width: calc(100% - 36px);
+  height: 1px;
+  margin: 0 auto;
+}
+
+.semana {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 0 0;
+}
+
+.semana span {
+  width: 44px;
+  color: var(--color-beige);
+  font: var(--fw-medium) 12px / 12px var(--font-body);
+  letter-spacing: 0.36px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.rejilla {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 6px;
+  padding: 4px 0 8px;
+}
+
+.celda {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: var(--color-blanco);
+  font: var(--fw-medium) 18px / 22px var(--font-body);
+  text-align: center;
+}
+
+.diaNormal {
+  background: var(--color-azul-2);
+  box-shadow: var(--shadow-sutil);
+}
+
+.diaConToma {
+  background: var(--gradient-calendario-atardecer);
+}
+
+.bloqueMomentos {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 47px;
+}
+
+.vacio {
+  margin: 0;
+  color: var(--color-beige);
+  font: var(--fw-light) 14px / 1.4 var(--font-body);
+}
+
+.fotos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.foto {
+  position: relative;
+  width: calc((100% - 11px) / 2);
+  max-width: 183px;
+  aspect-ratio: 183 / 216;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: #4b4b4b;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.fotoImagen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fotoDegradado {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(217, 217, 217, 0) 43.269%,
+    #23233a 84.615%
+  );
+  pointer-events: none;
+}
+
+.fotoDatos {
+  position: absolute;
+  right: 11px;
+  bottom: 8px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--color-blanco);
+  font-family: var(--font-body);
+  font-weight: var(--fw-semibold);
+  text-align: left;
+}
+
+.fotoDatos span {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.fotoDatos strong {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navWrapper {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--screen-width);
+  display: flex;
+  justify-content: center;
+  padding-bottom: 8px;
+  pointer-events: none;
+}
+
+.navWrapper > * {
+  pointer-events: auto;
+}

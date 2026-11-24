@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "609342395959",
+    "project_id": "cenit-a95e4",
+    "storage_bucket": "cenit-a95e4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:609342395959:android:2fd2cc478503be4b9891b2",
+        "android_client_info": {
+          "package_name": "com.anafernandez.cenit"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "609342395959-f647hj2su8u267smf08k9dpgoa297irm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.anafernandez.cenit",
+            "certificate_hash": "122fa6498853827267da146150258cbdaf237b0f"
+          }
+        },
+        {
+          "client_id": "609342395959-67nfct97au9n0pvbk0e289ns88li3d0l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBr1jzILrr_cTp6WT8ZiTnvxPpMDvshMJ4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "609342395959-67nfct97au9n0pvbk0e289ns88li3d0l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

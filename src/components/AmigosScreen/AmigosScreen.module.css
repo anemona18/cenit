@@ -1,0 +1,605 @@
+/* Pantalla Amigos: feed real con las piezas ya aprobadas de CENIT. */
+
+.screen {
+  position: relative;
+  width: 100%;
+  max-width: var(--screen-width);
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--gradient-amigos);
+}
+
+.contenido {
+  height: 100%;
+  overflow-y: auto;
+  padding: 32px 7.05% 170px 7.275%;
+  scrollbar-width: none;
+}
+
+.contenido::-webkit-scrollbar {
+  display: none;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatarCabecera {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatarIniciales {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 50%;
+  background: var(--gradient-amigos-avatar);
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 10px / 1 var(--font-body);
+}
+
+.nombre {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-blanco);
+  font: var(--fw-regular) 14px / 1.2 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.corazonCabeceraBoton {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.corazonCabecera {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.corazonConActividad {
+  filter: drop-shadow(0 0 6px rgba(255, 159, 135, 0.65));
+}
+
+.contadorActividad {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 16px;
+  padding: 1px 3px;
+  border-radius: 8px;
+  background: var(--color-calendario-naranja);
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 10px / 1.2 var(--font-body);
+  text-align: center;
+}
+
+.actividad {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: var(--color-amigos-caja-camara);
+}
+
+.actividad h2 {
+  margin: 0 0 8px;
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 14px / 1.2 var(--font-body);
+}
+
+.actividadItem {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 6px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-beige);
+  font: var(--fw-regular) 13px / 1.35 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.frase {
+  margin: 18px 0 14px;
+  color: var(--color-blanco);
+  font: var(--fw-regular) 16px / 1.35 var(--font-display);
+}
+
+.buscarCabecera {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-beige);
+}
+
+.buscarBoton {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-beige);
+  cursor: pointer;
+}
+
+.iconoLupa {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.buscarInput {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-blanco);
+  font: var(--fw-regular) 13px / 1 var(--font-body);
+}
+
+.buscarInput::placeholder {
+  color: var(--color-beige);
+  opacity: 1;
+}
+
+.resultados {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: var(--color-amigos-caja);
+}
+
+.lineaSeparacion {
+  display: block;
+  width: 100%;
+  height: 1px;
+}
+
+.invitaciones {
+  margin-bottom: 22px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: var(--color-tarjeta-fondo);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+.tituloInvitaciones {
+  margin: 0 0 10px;
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 18px / 1.2 var(--font-body);
+}
+
+.invitacion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.invitacion + .invitacion {
+  border-top: 1px solid var(--color-borde-sutil);
+}
+
+.invitacionNombre {
+  color: var(--color-blanco);
+  font: var(--fw-medium) 14px / 1.3 var(--font-body);
+}
+
+.invitacionBotones {
+  display: flex;
+  gap: 6px;
+}
+
+.invitacionBotones button,
+.buscar button,
+.resultado button,
+.escribirComentario button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 13px / 1 var(--font-body);
+  cursor: pointer;
+}
+
+/* La cabecera de Figma sustituye a las antiguas pestañas "Feed / hoy". */
+
+.buscar {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: var(--color-tarjeta-fondo);
+}
+
+.buscar label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 13px / 1 var(--font-body);
+}
+
+.buscarFila,
+.escribirComentario {
+  display: flex;
+  gap: 8px;
+}
+
+.buscar input,
+.escribirComentario input {
+  min-width: 0;
+  min-height: 44px;
+  flex: 1;
+  padding: 0 12px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--color-blanco);
+  font: var(--fw-regular) 14px / 1 var(--font-body);
+}
+
+.buscar input::placeholder,
+.escribirComentario input::placeholder {
+  color: var(--color-beige);
+  opacity: 0.85;
+}
+
+.resultado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.resultado span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  color: var(--color-blanco);
+}
+
+.resultado strong {
+  font: var(--fw-semibold) 14px / 1.2 var(--font-body);
+}
+
+.resultado small {
+  color: var(--color-beige);
+  font: var(--fw-light) 12px / 1.2 var(--font-body);
+}
+
+.mensaje {
+  margin: 12px 0 0;
+  color: var(--color-blanco);
+  font: var(--fw-medium) 13px / 1.3 var(--font-body);
+}
+
+.error {
+  margin: 16px 0;
+  color: #ffd9d0;
+  font: var(--fw-medium) 13px / 1.3 var(--font-body);
+}
+
+.vacio {
+  margin: 24px 0;
+  color: var(--color-beige);
+  font: var(--fw-light) 14px / 1.4 var(--font-body);
+  text-align: center;
+}
+
+.tarjeta {
+  width: 100%;
+  max-width: 362px;
+  margin: 22px auto 0;
+  overflow: hidden;
+  padding: 23px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02)),
+    var(--color-amigos-caja);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 26px rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+
+.tarjetaCabecera {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.avatar {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 50%;
+  background: var(--gradient-amigos-avatar);
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 13px / 1 var(--font-body);
+}
+
+.avatarFoto {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.datosAutor {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.datosAutor strong {
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 22px / 1.15 var(--font-body);
+}
+
+.lugar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-beige);
+  font: var(--fw-regular) 14px / 1.2 var(--font-body);
+}
+
+.lugar img {
+  width: 18px;
+  height: 17px;
+  flex: none;
+}
+
+.fecha {
+  align-self: flex-start;
+  color: var(--color-beige);
+  font: var(--fw-regular) 13px / 1.2 var(--font-body);
+}
+
+.fotoBoton {
+  display: block;
+  width: calc(100% + 44px);
+  max-width: none;
+  margin: 14px -22px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.foto {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 350px;
+  object-fit: cover;
+  object-position: center;
+}
+
+.reflexion {
+  margin: 14px 0 0;
+  color: var(--color-blanco);
+  font: italic var(--fw-medium) 15px / 1.45 var(--font-display);
+}
+
+/* Node 1017:2315 de Figma: sin pastilla ni borde, icono de 23.02 px y numero. */
+.acciones {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.accion {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8.057px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-beige);
+  cursor: pointer;
+}
+
+.accionComentario {
+  gap: 7px;
+}
+
+.iconoCorazon {
+  width: 23.02px;
+  height: 23.02px;
+  flex: none;
+  object-fit: contain;
+}
+
+.iconoComentario {
+  width: 23px;
+  height: 20px;
+  flex: none;
+  object-fit: contain;
+  transform: scaleX(-1);
+}
+
+.numeroSocial {
+  color: var(--color-beige);
+  font: var(--fw-regular) 18.416px / 1 var(--font-body);
+}
+
+.numeroComentarios {
+  color: var(--color-beige);
+  font: var(--fw-regular) 16px / 1 var(--font-body);
+}
+
+.accionGuardar {
+  min-height: 44px;
+}
+
+.iconoGuardar {
+  width: 23.02px;
+  height: 23.02px;
+  flex: none;
+  object-fit: contain;
+}
+
+.accion:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.comentarios {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-borde-sutil);
+}
+
+.comentario {
+  margin: 0 0 8px;
+  color: var(--color-blanco);
+  font: var(--fw-regular) 13px / 1.35 var(--font-body);
+}
+
+.comentario strong {
+  font-weight: var(--fw-semibold);
+}
+
+.recrear {
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 11px;
+  border-radius: var(--radius-card);
+  background: var(--color-amigos-caja-camara);
+}
+
+.recrear h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 8px;
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 15px / 1 var(--font-body);
+}
+
+.recrear h3 img {
+  width: 15px;
+  height: 14px;
+  flex: none;
+}
+
+.datosCamara {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 12px;
+}
+
+.datoCamara {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.datoCamara span {
+  color: var(--color-beige);
+  font: var(--fw-regular) 12px / 1.2 var(--font-body);
+}
+
+.datoCamara strong {
+  overflow: hidden;
+  color: var(--color-blanco);
+  font: var(--fw-medium) 14px / 1.2 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.verMapa {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-beige);
+  font: var(--fw-regular) 16px / 1 var(--font-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.verMapa img {
+  width: 15px;
+  height: 12px;
+  flex: none;
+  transform: rotate(180deg);
+}
+
+.verMapa:disabled {
+  color: var(--color-beige);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.navWrapper {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}

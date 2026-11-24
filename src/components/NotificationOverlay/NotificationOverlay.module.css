@@ -1,0 +1,56 @@
+/* Overlay "Notificación": frame 93:855 de Figma (410.714 x 100.112). */
+.overlay {
+  position: absolute;
+  bottom: 124px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 29px;
+  width: 93.34%;
+  max-width: 410.714px;
+  padding: 29px 150px 27px 34px;
+  border-radius: 10px;
+  background: #1b1b43;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  transform: translateX(-50%);
+  animation: aparecer 260ms ease-out;
+}
+
+.icono {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.texto {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 173px;
+}
+
+.titulo,
+.detalle {
+  margin: 0;
+  color: var(--color-blanco);
+}
+
+.titulo {
+  font: var(--fw-semibold) 15px / 1 var(--font-body);
+}
+
+.detalle {
+  font: var(--fw-light) 14px / 1 var(--font-body);
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

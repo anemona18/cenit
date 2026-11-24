@@ -1,0 +1,32 @@
+.button {
+  height: 48.33px;
+  min-width: 166.34px;
+  padding: 10.74px 53.7px;
+  border: 0.54px solid var(--color-blanco);
+  border-radius: 10.74px;
+  font: var(--fw-semibold) 17.19px / 1 var(--font-body);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10.74px;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.button:active {
+  transform: scale(0.98);
+}
+
+.primary {
+  background: var(--color-blanco);
+  color: var(--color-azul-2);
+}
+
+.secondary {
+  background: var(--color-azul-3);
+  color: var(--color-blanco);
+}
+
+.primary:hover,
+.secondary:hover {
+  filter: brightness(1.06);
+}

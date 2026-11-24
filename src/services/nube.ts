@@ -1,0 +1,445 @@
+import { Capacitor } from "@capacitor/core";
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Preferences } from "@capacitor/preferences";
+import { getApp, getApps, initializeApp } from "firebase/app";
+import {
+  GoogleAuthProvider,
+  browserPopupRedirectResolver,
+  getAuth,
+  getRedirectResult,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  onAuthStateChanged,
+  signInWithRedirect,
+  signOut as signOutWeb,
+  type Auth,
+  type User,
+} from "firebase/auth";
+import { collection, deleteDoc, doc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
+import { getFirestore } from "firebase/firestore";
+import { deleteObject, getBytes, getDownloadURL, getStorage, ref, uploadString } from "firebase/storage";
+
+import { obtenerCarpetas, type Carpeta } from "./carpetas";
+import { clavePorCuenta } from "./cuenta";
+import { aBase64, obtenerTomas, urlDeToma, type TomaGuardada } from "./guardado";
+import { urlDeAvatar } from "./usuario";
+
+/*
+ * Datos publicos del proyecto Firebase (no son secretos: ya estan dentro del
+ * google-services.json que lleva la app). Firestore y Storage usan reglas
+ * privadas por uid, asi que otra cuenta no puede leer nada de aqui.
+ */
+const configuracion = {
+  apiKey: "AIzaSyBr1jzILrr_cTp6WT8ZiTnvxPpMDvshMJ4",
+  authDomain: "cenit-a95e4.firebaseapp.com",
+  projectId: "cenit-a95e4",
+  storageBucket: "cenit-a95e4.firebasestorage.app",
+  messagingSenderId: "609342395959",
+  appId: "1:609342395959:android:2fd2cc478503be4b9891b2",
+};
+
+const app = getApps().length ? getApp() : initializeApp(configuracion);
+export const baseDatos = getFirestore(app);
+const almacen = getStorage(app);
+const CLAVE_AVATAR_PUBLICADO = "cenit:avatar-publicado";
+
+let authWeb: Auth | null = null;
+
+/* En el movil hace falta IndexedDB para no perder la sesion web al cerrar. */
+function auth(): Auth {
+  if (!authWeb) {
+    authWeb = Capacitor.isNativePlatform()
+      ? initializeAuth(app, {
+          persistence: indexedDBLocalPersistence,
+          popupRedirectResolver: browserPopupRedirectResolver,
+        })
+      : getAuth(app);
+  }
+  return authWeb;
+}
+
+export function sesionWebActiva(): boolean {
+  return Boolean(auth().currentUser);
+}
+
+/* Datos reales de la cuenta web. photoURL lleva mayúscula en el SDK web. */
+function aSesionWeb(user: User | null | undefined): SesionWeb | null {
+  if (!user?.uid) return null;
+  return {
+    uid: user.uid,
+    email: user.email ?? null,
+    nombre: user.displayName ?? null,
+    foto: user.photoURL ?? null,
+  };
+}
+
+export type SesionWeb = {
+  uid: string;
+  email: string | null;
+  nombre: string | null;
+  foto: string | null;
+};
+
+/* Espera a que Firebase termine de leer la sesión guardada en IndexedDB. */
+function esperarEstadoInicial(a: Auth): Promise<User | null> {
+  return new Promise((resolve) => {
+    const dejarDeEscuchar = onAuthStateChanged(
+      a,
+      (user) => {
+        dejarDeEscuchar();
+        resolve(user);
+      },
+      (error) => {
+        console.warn("[CENIT] error al leer el estado de Firebase:", error);
+        dejarDeEscuchar();
+        resolve(null);
+      },
+    );
+  });
+}
+
+/*
+ * Punto de entrada real: Firebase abre Google dentro de la WebView y vuelve
+ * a https://localhost con la sesión. getRedirectResult() la recoge al arrancar.
+ */
+export async function entrarConGoogleEnWeb(): Promise<void> {
+  await signInWithRedirect(auth(), new GoogleAuthProvider());
+}
+
+export async function sesionWeb(): Promise<SesionWeb | null> {
+  const a = auth();
+  try {
+    const resultado = await getRedirectResult(a);
+    if (resultado?.user) {
+      console.info("[CENIT] sesion web iniciada:", resultado.user.uid);
+      return aSesionWeb(resultado.user);
+    }
+  } catch (error) {
+    console.warn("[CENIT] no se pudo recoger la vuelta de Google:", error);
+  }
+
+  const usuario = a.currentUser ?? (await esperarEstadoInicial(a));
+  return aSesionWeb(usuario);
+}
+
+export async function salirDeWeb(): Promise<void> {
+  await signOutWeb(auth());
+}
+
+export function uidActual(): string | null {
+  return auth().currentUser?.uid ?? null;
+}
+
+/* Datos reales de la sesión, necesarios para invitar por correo. */
+export function correoActual(): string | null {
+  const correo = auth().currentUser?.email;
+  return correo ? correo.trim().toLowerCase() : null;
+}
+
+export function nombreActual(): string | null {
+  return auth().currentUser?.displayName ?? null;
+}
+
+function rutaArchivo(uid: string, archivo: string): string {
+  return `usuarios/${uid}/tomas/${archivo}`;
+}
+
+/* Evita que una bajada lenta deje la sincronización esperando para siempre. */
+function conTiempoLimite<T>(promesa: Promise<T>, milisegundos: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const temporizador = setTimeout(() => reject(new Error("Tiempo de espera agotado")), milisegundos);
+    promesa.then(
+      (valor) => {
+        clearTimeout(temporizador);
+        resolve(valor);
+      },
+      (error: unknown) => {
+        clearTimeout(temporizador);
+        reject(error);
+      },
+    );
+  });
+}
+
+function bytesABase64(bytes: ArrayBuffer | Uint8Array): string {
+  const octetos = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let binario = "";
+  const tamano = 0x8000;
+  for (let i = 0; i < octetos.length; i += tamano) {
+    binario += String.fromCharCode(...octetos.subarray(i, i + tamano));
+  }
+  return btoa(binario);
+}
+
+export function datosAToma(id: string, datos: Record<string, unknown>): TomaGuardada {
+  return {
+    id,
+    archivo: String(datos.archivo ?? `${id}.jpg`),
+    reflexion: typeof datos.reflexion === "string" ? datos.reflexion : "",
+    compartir: datos.compartir === true,
+    fecha: typeof datos.fecha === "string" ? datos.fecha : new Date().toISOString(),
+    ...(typeof datos.lugar === "string" ? { lugar: datos.lugar } : {}),
+    ...(typeof datos.lat === "number" ? { lat: datos.lat } : {}),
+    ...(typeof datos.lon === "number" ? { lon: datos.lon } : {}),
+    ...(typeof datos.resolucion === "string" ? { resolucion: datos.resolucion } : {}),
+    ...(typeof datos.formato === "string" ? { formato: datos.formato } : {}),
+    ...(datos.exif != null ? { exif: datos.exif as TomaGuardada["exif"] } : {}),
+    ...(datos.meGusta === true ? { meGusta: true } : {}),
+    ...(datos.guardado === true ? { guardado: true } : {}),
+    ...(Array.isArray(datos.comentarios) ? { comentarios: datos.comentarios as TomaGuardada["comentarios"] } : {}),
+  };
+}
+
+async function escribirDocumento(uid: string, toma: TomaGuardada): Promise<void> {
+  /* Solo se prepara el enlace cuando la usuaria marca la foto como compartida.
+   * El enlace va en un documento que solo pueden leer sus amigos confirmados. */
+  let enlace: string | null | undefined = toma.compartir ? undefined : null;
+  if (toma.compartir) {
+    try {
+      enlace = await conTiempoLimite(
+        getDownloadURL(ref(almacen, rutaArchivo(uid, toma.archivo))),
+        10000,
+      );
+    } catch (error) {
+      /* Si falla, no borramos el enlace que ya pudiera estar guardado. */
+      console.warn("[CENIT] no se pudo preparar el enlace compartido:", toma.id, error);
+    }
+  }
+
+  /* Con merge se conservan los "me gusta" y comentarios que hayan dejado los
+   * amigos en una foto compartida cuando la usuaria edita sus propios datos. */
+  const datos: Record<string, unknown> = {
+    archivo: toma.archivo,
+    reflexion: toma.reflexion,
+    compartir: toma.compartir,
+    fecha: toma.fecha,
+    lugar: toma.lugar ?? null,
+    lat: toma.lat ?? null,
+    lon: toma.lon ?? null,
+    resolucion: toma.resolucion ?? null,
+    formato: toma.formato ?? null,
+    exif: toma.exif ?? null,
+    meGusta: toma.meGusta ?? false,
+    guardado: toma.guardado ?? false,
+    comentarios: toma.comentarios ?? [],
+    actualizado: serverTimestamp(),
+  };
+  if (enlace !== undefined) datos.url = enlace;
+
+  await setDoc(doc(baseDatos, "usuarios", uid, "tomas", toma.id), datos, {
+    merge: true,
+  });
+}
+
+/* Sube una foto nueva (o actualiza sus datos) a la nube privada de la cuenta. */
+export async function subirToma(toma: TomaGuardada, base64?: string): Promise<void> {
+  const uid = uidActual();
+  if (!uid) return;
+  console.info("[CENIT] subiendo toma:", toma.id);
+  const datos = base64 ?? (await aBase64(await urlDeToma(toma.archivo)));
+  console.info("[CENIT] archivo leido:", toma.archivo);
+
+  /* Si el móvil se queda sin red un momento, se vuelve a intentar sola. */
+  let ultimoError: unknown = null;
+  for (let intento = 1; intento <= 3; intento += 1) {
+    try {
+      await conTiempoLimite(
+        uploadString(ref(almacen, rutaArchivo(uid, toma.archivo)), datos, "base64", {
+          contentType: "image/jpeg",
+        }),
+        25000,
+      );
+      ultimoError = null;
+      break;
+    } catch (error) {
+      ultimoError = error;
+      console.warn("[CENIT] intento de subida", intento, "falló:", toma.archivo);
+      if (intento < 3) {
+        await new Promise((resolver) => setTimeout(resolver, 1500 * intento));
+      }
+    }
+  }
+  if (ultimoError) throw ultimoError;
+
+  console.info("[CENIT] archivo subido:", toma.archivo);
+  await conTiempoLimite(escribirDocumento(uid, toma), 20000);
+  console.info("[CENIT] toma subida a la nube:", toma.id);
+}
+
+/* Actualiza solo los datos editables sin volver a subir el archivo. */
+export async function actualizarTomaEnNube(toma: TomaGuardada): Promise<void> {
+  const uid = uidActual();
+  if (!uid) return;
+  try {
+    await escribirDocumento(uid, toma);
+  } catch (error) {
+    console.warn("[CENIT] no se pudo actualizar la toma en la nube:", error);
+  }
+}
+
+/* Borra la foto de la nube y de todos los dispositivos que sincronicen. */
+export async function borrarTomaDeNube(toma: TomaGuardada): Promise<void> {
+  const uid = uidActual();
+  if (!uid) return;
+  try {
+    await deleteObject(ref(almacen, rutaArchivo(uid, toma.archivo)));
+  } catch (error) {
+    console.warn("[CENIT] no se pudo borrar el archivo de la nube:", error);
+  }
+  try {
+    await deleteDoc(doc(baseDatos, "usuarios", uid, "tomas", toma.id));
+  } catch (error) {
+    console.warn("[CENIT] no se pudo borrar el dato de la nube:", error);
+  }
+}
+
+/* Sube la foto de perfil para que los amigos la vean dentro de la app. */
+export async function subirAvatarPerfil(): Promise<string | null> {
+  const uid = uidActual();
+  if (!uid) return null;
+  const dataUrl = await urlDeAvatar();
+  if (!dataUrl) return null;
+  const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+  if (!base64) return null;
+
+  /* Si la foto no ha cambiado, reutilizamos el enlace ya publicado: subirla
+   * cada vez que se abre Amigos era lo que hacía tardar tanto la pantalla. */
+  const huella = `${base64.length}:${base64.slice(0, 24)}:${base64.slice(-24)}`;
+  const clave = clavePorCuenta(CLAVE_AVATAR_PUBLICADO);
+  const { value } = await Preferences.get({ key: clave });
+  if (value) {
+    try {
+      const guardado: unknown = JSON.parse(value);
+      if (typeof guardado === "object" && guardado !== null) {
+        const datos = guardado as { huella?: unknown; url?: unknown };
+        if (datos.huella === huella && typeof datos.url === "string") return datos.url;
+      }
+    } catch {
+      /* La caché está estropeada: se vuelve a publicar. */
+    }
+  }
+
+  const ruta = `usuarios/${uid}/perfil/avatar.jpg`;
+  await conTiempoLimite(
+    uploadString(ref(almacen, ruta), base64, "base64", { contentType: "image/jpeg" }),
+    20000,
+  );
+  const url = await conTiempoLimite(getDownloadURL(ref(almacen, ruta)), 10000);
+  await Preferences.set({ key: clave, value: JSON.stringify({ huella, url }) });
+  return url;
+}
+
+async function sincronizarCarpetas(): Promise<void> {
+  const uid = uidActual();
+  if (!uid) return;
+  const instantanea = await getDocs(collection(baseDatos, "usuarios", uid, "carpetas"));
+  console.info("[CENIT] carpetas en la nube:", instantanea.size);
+  const locales = await obtenerCarpetas();
+  const ids = new Set(locales.map((carpeta) => carpeta.id));
+  const resultado: Carpeta[] = [...locales];
+
+  instantanea.forEach((documento) => {
+    if (ids.has(documento.id)) return;
+    const datos = documento.data();
+    if (typeof datos.nombre !== "string" || !Array.isArray(datos.tomas)) return;
+    resultado.push({
+      id: documento.id,
+      nombre: datos.nombre,
+      tomas: datos.tomas.filter((id): id is string => typeof id === "string"),
+    });
+  });
+
+  await Preferences.set({
+    key: clavePorCuenta("cenit:carpetas"),
+    value: JSON.stringify(resultado),
+  });
+  for (const carpeta of resultado) {
+    await setDoc(doc(baseDatos, "usuarios", uid, "carpetas", carpeta.id), {
+      nombre: carpeta.nombre,
+      tomas: carpeta.tomas,
+      actualizado: serverTimestamp(),
+    });
+  }
+}
+
+/*
+ * Sube lo que solo esta en el movil y baja lo que solo esta en la nube.
+ * La copia local se conserva siempre para poder ver las fotos sin internet.
+ */
+type ResultadoSincronizacion = { subidas: number; bajadas: number };
+
+/* Evita dos sincronizaciones a la vez al abrir la app. */
+let sincronizando: Promise<ResultadoSincronizacion> | null = null;
+
+export function sincronizarConNube(): Promise<ResultadoSincronizacion> {
+  if (sincronizando) return sincronizando;
+  sincronizando = sincronizar().finally(() => {
+    sincronizando = null;
+  });
+  return sincronizando;
+}
+
+async function sincronizar(): Promise<ResultadoSincronizacion> {
+  const uid = uidActual();
+  if (!uid) return { subidas: 0, bajadas: 0 };
+
+  const instantanea = await getDocs(collection(baseDatos, "usuarios", uid, "tomas"));
+  console.info("[CENIT] sincronizacion: nube", instantanea.size);
+  const enNube = new Map<string, Record<string, unknown>>();
+  instantanea.forEach((documento) => enNube.set(documento.id, documento.data()));
+
+  const locales = await obtenerTomas();
+  console.info("[CENIT] sincronizacion: locales", locales.length);
+  const resultado: TomaGuardada[] = [...locales];
+  let subidas = 0;
+  let bajadas = 0;
+
+  for (const toma of locales) {
+    if (enNube.has(toma.id)) continue;
+    try {
+      await subirToma(toma);
+      subidas += 1;
+    } catch (error) {
+      console.warn("[CENIT] no se pudo subir una toma antigua:", toma.id, error);
+    }
+  }
+
+  const idsLocales = new Set(locales.map((toma) => toma.id));
+  for (const [id, datos] of enNube) {
+    if (idsLocales.has(id) || typeof datos.archivo !== "string") continue;
+    console.info("[CENIT] bajando toma de la nube:", id);
+    try {
+      const bytes = await conTiempoLimite(
+        getBytes(ref(almacen, rutaArchivo(uid, datos.archivo))),
+        20000,
+      );
+      await Filesystem.writeFile({
+        path: `tomas/${datos.archivo}`,
+        data: bytesABase64(bytes),
+        directory: Directory.Data,
+        recursive: true,
+      });
+      resultado.push(datosAToma(id, datos));
+      bajadas += 1;
+    } catch (error) {
+      console.warn("[CENIT] no se pudo bajar una toma de la nube:", id, error);
+    }
+  }
+
+  console.info("[CENIT] sincronizacion: bajadas revisadas");
+  if (subidas || bajadas) {
+    await Preferences.set({
+      key: clavePorCuenta("cenit:tomas"),
+      value: JSON.stringify(resultado),
+    });
+  }
+  console.info("[CENIT] sincronizacion: carpetas");
+  try {
+    await conTiempoLimite(sincronizarCarpetas(), 20000);
+  } catch (error) {
+    console.warn("[CENIT] no se pudieron sincronizar las carpetas:", error);
+  }
+
+  console.info("[CENIT] sincronizacion terminada:", { subidas, bajadas });
+  return { subidas, bajadas };
+}

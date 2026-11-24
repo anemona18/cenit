@@ -1,0 +1,434 @@
+/* Pantalla Ajustes: mismos colores y tarjetas que el Perfil aprobado. */
+
+.screen {
+  position: relative;
+  width: 100%;
+  max-width: var(--screen-width);
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--gradient-perfil);
+}
+
+.contenido {
+  height: 100%;
+  overflow-y: auto;
+  padding: 44px 7.05% 60px 7.275%;
+  scrollbar-width: none;
+}
+
+.contenido::-webkit-scrollbar {
+  display: none;
+}
+
+.cabecera {
+  display: flex;
+  height: 28px;
+  align-items: center;
+  gap: 18px;
+  color: var(--color-blanco);
+}
+
+.atras {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-blanco);
+  cursor: pointer;
+}
+
+.atras svg {
+  width: 28px;
+  height: 28px;
+}
+
+.titulo {
+  margin: 0;
+  color: var(--color-blanco);
+  font: var(--fw-regular) 32px / 1.1 var(--font-display);
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 32px;
+  padding: 24px 19px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: var(--color-tarjeta-fondo);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.tarjeta + .tarjeta {
+  margin-top: 20px;
+}
+
+.tituloSeccion {
+  margin: 0;
+  color: var(--color-blanco);
+  font: var(--fw-regular) 24px / 1 var(--font-display);
+}
+
+.avatarBloque {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.avatar {
+  width: 87.353px;
+  height: 87.353px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatarIniciales {
+  display: grid;
+  width: 87.353px;
+  height: 87.353px;
+  place-items: center;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 50%;
+  background: var(--color-burdeos-oscuro);
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 28px / 1 var(--font-display);
+}
+
+.botonCambiar,
+.botonGuardar,
+.botonPendiente {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 11px 18px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: rgba(46, 46, 96, 0.4);
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 14px / 1 var(--font-body);
+  cursor: pointer;
+}
+
+.botonCambiar:disabled,
+.botonGuardar:disabled,
+.botonPendiente:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.campo {
+  color: var(--color-beige);
+  font: var(--fw-regular) 14px / 1 var(--font-body);
+}
+
+.input {
+  width: 100%;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: rgba(46, 46, 96, 0.4);
+  color: var(--color-blanco);
+  font: var(--fw-regular) 16px / 1 var(--font-body);
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--color-beige);
+}
+
+.botonGuardar {
+  background: var(--color-beige);
+  color: var(--color-azul-profundo);
+  border-color: var(--color-beige);
+}
+
+.opcionesSexo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.opcionSexo {
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: rgba(46, 46, 96, 0.4);
+  color: var(--color-blanco);
+  font: var(--fw-regular) 13px / 1 var(--font-body);
+  cursor: pointer;
+}
+
+.opcionActiva {
+  border-color: var(--color-beige);
+  background: var(--color-beige);
+  color: var(--color-azul-profundo);
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nombreFila {
+  display: block;
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 15px / 1.2 var(--font-body);
+}
+
+.subtituloFila,
+.nota,
+.mensaje,
+.vacio {
+  margin: 5px 0 0;
+  color: var(--color-beige);
+  font: var(--fw-light) 13px / 1.35 var(--font-body);
+}
+
+.nota {
+  margin: 0;
+}
+
+/* Botón pequeño, pero con área táctil de 44 px como el resto de la app. */
+.botonProbarAviso {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 13px / 1 var(--font-body);
+  cursor: pointer;
+}
+
+.botonProbarAviso:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pestanas {
+  display: flex;
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.pestana,
+.pestanaActiva {
+  flex: 1;
+  padding: 12px 8px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: rgba(46, 46, 96, 0.4);
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 14px / 1 var(--font-body);
+  cursor: pointer;
+}
+
+.pestanaActiva {
+  border-color: var(--color-beige);
+  background: var(--color-beige);
+  color: var(--color-azul-profundo);
+}
+
+.cabeceraTarjeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Varios círculos superpuestos avisan de que aquí hay fotos. */
+.stackFotos {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-left: 12px;
+}
+
+.circuloFoto {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin-left: -12px;
+  border: 2px solid var(--color-azul-2);
+  border-radius: 50%;
+  background: #4b4b4b;
+  object-fit: cover;
+}
+
+.circuloVacio {
+  background: linear-gradient(
+    to bottom,
+    var(--color-calendario-morado) 0%,
+    #cc52a3 47.115%,
+    var(--color-calendario-naranja) 100%
+  );
+}
+
+.chipsCarpetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.chipConEditar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.chipCarpeta,
+.chipActivo {
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: var(--radius-card);
+  background: rgba(46, 46, 96, 0.4);
+  color: var(--color-blanco);
+  font: var(--fw-regular) 13px / 1 var(--font-body);
+  cursor: pointer;
+}
+
+.chipActivo {
+  border-color: var(--color-beige);
+  background: var(--color-beige);
+  color: var(--color-azul-profundo);
+}
+
+/* Icono real y area tactil de 44 px, segun el nivel AA. */
+.botonEditarChip {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-beige);
+  cursor: pointer;
+}
+
+.botonEditarChip svg {
+  width: 22px;
+  height: 22px;
+}
+
+.listaSeleccion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seleccion,
+.seleccionActiva {
+  width: 50px;
+  height: 50px;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: #4b4b4b;
+  cursor: pointer;
+}
+
+.seleccionActiva {
+  border-color: var(--color-beige);
+}
+
+.seleccion img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cancelar,
+.botonPeligro {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--color-beige);
+  font: var(--fw-semibold) 14px / 1 var(--font-body);
+  cursor: pointer;
+}
+
+.botonPeligro {
+  color: #ff9b8f;
+}
+
+.fotos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 11px;
+  margin-top: 24px;
+}
+
+.foto {
+  position: relative;
+  width: calc((100% - 11px) / 2);
+  max-width: 183px;
+  aspect-ratio: 183 / 216;
+  flex: none;
+  border-radius: var(--radius-card);
+  background: #4b4b4b;
+}
+
+.fotoAbrir {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  cursor: pointer;
+}
+
+.fotoImagen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fotoFecha {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  left: 10px;
+  color: var(--color-blanco);
+  font: var(--fw-semibold) 13px / 1 var(--font-body);
+  text-align: left;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.vacio {
+  margin-top: 24px;
+}
