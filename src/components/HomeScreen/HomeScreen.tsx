@@ -361,18 +361,16 @@ export function HomeScreen({
       </div>
 
       <header className={styles.datosInicio}>
-        <div className={styles.grupoIzquierdo}>
-          <div className={styles.perfil}>
-            <img src={perfil} alt="" aria-hidden="true" />
-            <span>{datosListos ? nombre : ""}</span>
-          </div>
-          <div className={styles.ubicacionTop}>
-            <img src={ubicacionTop} alt="" aria-hidden="true" />
-            <span>
-              <span className={styles.ubicacionCorta}>{lugar?.nombre ?? "Ubicando…"}</span>
-              <span className={styles.ciudad}>{lugar?.ciudad ?? ""}</span>
-            </span>
-          </div>
+        <div className={styles.perfil}>
+          <img src={perfil} alt="" aria-hidden="true" />
+          <span>{datosListos ? nombre : ""}</span>
+        </div>
+        <div className={styles.ubicacionTop}>
+          <img src={ubicacionTop} alt="" aria-hidden="true" />
+          <span>
+            <span className={styles.ubicacionCorta}>{lugar?.nombre ?? "Ubicando…"}</span>
+            <span className={styles.ciudad}>{lugar?.ciudad ?? ""}</span>
+          </span>
         </div>
         <button
           type="button"

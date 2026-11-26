@@ -89,53 +89,61 @@
   top: 6.18%;
   left: 6.64%;
   right: 6.64%;
-  display: flex;
+  /* Tres columnas fijas: nombre (puede encogerse), direccion y campana.
+   * Asi un nombre largo nunca se come el icono de la direccion. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 44px;
   align-items: center;
-  justify-content: space-between;
-  gap: 103px;
+  gap: 16px;
   color: var(--color-blanco);
 }
 
-.grupoIzquierdo {
-  display: flex;
-  align-items: center;
-  gap: 34px;
-}
-
-.perfil,
-.ubicacionTop {
+.perfil {
   display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
 }
 
 .perfil img {
   width: 30px;
   height: 29px;
+  flex: none;
 }
 
 .perfil span {
   font: var(--fw-regular) 15px / 1 var(--font-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ubicacionTop {
-  position: absolute;
-  top: 50%;
-  left: 50%;
+  display: flex;
+  align-items: center;
   gap: 6px;
   width: 129px;
-  transform: translate(-50%, -50%);
+  min-width: 0;
 }
 
 .ubicacionTop img {
   width: 28px;
   height: 27px;
+  flex: none;
 }
 
 .ubicacionTop > span {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ubicacionCorta,
+.ciudad {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

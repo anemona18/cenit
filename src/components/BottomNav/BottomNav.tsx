@@ -23,7 +23,6 @@ type TabConfig = {
   dx: number;
   dy: number;
   scale: number;
-  labelX: number;
   labelY: number;
 };
 
@@ -36,7 +35,6 @@ const tabs: Record<TabId, TabConfig> = {
     dx: 2.5,
     dy: -19.24,
     scale: 1.284,
-    labelX: 27.88,
     labelY: 34.06,
   },
   mapa: {
@@ -46,7 +44,6 @@ const tabs: Record<TabId, TabConfig> = {
     dx: -3.5,
     dy: -23.3,
     scale: 1.18,
-    labelX: 97.19,
     labelY: 31.34,
   },
   crear: {
@@ -56,7 +53,6 @@ const tabs: Record<TabId, TabConfig> = {
     dx: -0.84,
     dy: -21.04,
     scale: 1.352,
-    labelX: 175.26,
     labelY: 34.61,
   },
   amigos: {
@@ -66,7 +62,6 @@ const tabs: Record<TabId, TabConfig> = {
     dx: 3.07,
     dy: -21.33,
     scale: 1.287,
-    labelX: 254.32,
     labelY: 33.98,
   },
   perfil: {
@@ -76,7 +71,6 @@ const tabs: Record<TabId, TabConfig> = {
     dx: 0,
     dy: -12.69,
     scale: 1.287,
-    labelX: 327.16,
     labelY: 41.31,
   },
 };
@@ -238,40 +232,36 @@ export function BottomNav({ active, onChange }: BottomNavProps): ReactNode {
           const tab = tabs[id];
           const isActive = active === id;
           return (
-            <button
-              key={id}
-              type="button"
-              className={`${styles.item} ${isActive ? styles.active : ""}`}
-              style={
-                isActive
-                  ? ({
-                      "--dx": `${tab.dx}px`,
-                      "--dy": `${tab.dy}px`,
-                      "--scale": tab.scale,
-                    } as CSSProperties)
-                  : undefined
-              }
-              data-guia={`nav-${id}`}
-              onClick={() => onChange(id)}
-              aria-label={tab.label}
-              aria-current={isActive ? "page" : undefined}
-            >
-              <img src={tab.icon} alt="" aria-hidden="true" />
-            </button>
+            <div key={id} className={styles.slot}>
+              <button
+                type="button"
+                className={`${styles.item} ${isActive ? styles.active : ""}`}
+                style={
+                  isActive
+                    ? ({
+                        "--dx": `${tab.dx}px`,
+                        "--dy": `${tab.dy}px`,
+                        "--scale": tab.scale,
+                      } as CSSProperties)
+                    : undefined
+                }
+                data-guia={`nav-${id}`}
+                onClick={() => onChange(id)}
+                aria-label={tab.label}
+                aria-current={isActive ? "page" : undefined}
+              >
+                <img src={tab.icon} alt="" aria-hidden="true" />
+              </button>
+              <span
+                className={`${styles.label} ${isActive ? styles.labelActive : ""}`}
+                style={{ "--label-y": `${tab.labelY}px` } as CSSProperties}
+                aria-hidden="true"
+              >
+                {tab.label}
+              </span>
+            </div>
           );
         })}
-
-        <div className={styles.labels} aria-hidden="true">
-          {order.map((id) => (
-            <span
-              key={id}
-              className={`${styles.label} ${active === id ? styles.labelActive : ""}`}
-              style={{ left: tabs[id].labelX, top: tabs[id].labelY }}
-            >
-              {tabs[id].label}
-            </span>
-          ))}
-        </div>
       </div>
     </nav>
   );
