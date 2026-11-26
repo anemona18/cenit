@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BottomNav, type TabId } from "../BottomNav/BottomNav";
+import type { FocoMapa } from "../MapaScreen/MapaScreen";
 import { ShareRow } from "../ShareRow/ShareRow";
 import {
   alternarMeGusta as alternarMeGustaCompartida,
@@ -49,6 +50,8 @@ type DetalleFotoScreenProps = {
   activo: TabId;
   onBack: () => void;
   onTabChange: (tab: TabId) => void;
+  onAbrirPerfil: () => void;
+  onAbrirMapa: (foco: FocoMapa) => void;
   onLugarActualizado: () => void;
   /* Foto compartida por un amigo: se muestra en solo lectura con sus datos. */
   compartida?: TomaCompartida;
@@ -153,6 +156,8 @@ export function DetalleFotoScreen({
   activo,
   onBack,
   onTabChange,
+  onAbrirPerfil,
+  onAbrirMapa,
   onLugarActualizado,
   compartida,
 }: DetalleFotoScreenProps): ReactNode {
@@ -298,6 +303,10 @@ export function DetalleFotoScreen({
   const hora = new Date(tomaActual.fecha).getHours();
   const tipo = hora < 12 ? "Amanecer" : "Atardecer";
   const iniciales = datosListos ? inicialesDe(nombreUsuario) : "";
+
+  const abrirMapa = () => {
+    onAbrirMapa({ toma: tomaActual, fuente: compartidaActual ? "amigos" : "mias" });
+  };
 
   const guardarLugar = async () => {
     setGuardando(true);
@@ -505,22 +514,15 @@ export function DetalleFotoScreen({
         <button type="button" className={styles.atras} onClick={onBack} aria-label="Volver">
           <IconoFlecha />
         </button>
-        {compartida ? (
-          <span className={styles.lugarCabecera}>
-            <IconoUbicacion />
-            <span>{tomaActual.lugar?.trim() || "Sin ubicación"}</span>
-          </span>
-        ) : (
-          <button
-            type="button"
-            className={styles.lugarCabecera}
-            onClick={() => setEditando(true)}
-            aria-label="Editar lugar"
-          >
-            <IconoUbicacion />
-            <span>{tomaActual.lugar?.trim() || "Sin ubicación"}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className={styles.lugarCabecera}
+          onClick={abrirMapa}
+          aria-label="Ver la dirección en el mapa"
+        >
+          <IconoUbicacion />
+          <span>{tomaActual.lugar?.trim() || "Sin ubicación"}</span>
+        </button>
       </header>
 
       {editando && (
@@ -556,37 +558,75 @@ export function DetalleFotoScreen({
           aria-label="Datos de la toma"
         >
           <div className={styles.datosPerfil}>
-            <div className={styles.nombreIcono}>
-              {avatarUrl ? (
-                <img
-                  className={`${styles.iniciales} ${styles.circuloFoto}`}
-                  src={avatarUrl}
-                  alt="Foto de perfil"
-                />
+            <div
+              className={`${styles.nombreIcono} ${compartida ? "" : styles.nombreIconoPropio}`}
+            >
+              {compartida ? (
+                <>
+                  {avatarUrl ? (
+                    <img
+                      className={`${styles.iniciales} ${styles.circuloFoto}`}
+                      src={avatarUrl}
+                      alt="Foto de perfil"
+                    />
+                  ) : (
+                    <span className={styles.iniciales}>{iniciales}</span>
+                  )}
+                  <div className={styles.nombreBloque}>
+                    <strong>{datosListos ? nombreUsuario : ""}</strong>
+                    <button
+                      type="button"
+                      className={`${styles.lugarPerfil} ${styles.lugarPerfilBoton}`}
+                      onClick={abrirMapa}
+                      aria-label="Ver la dirección en el mapa"
+                    >
+                      <IconoUbicacion />
+                      <span>{tomaActual.lugar?.trim() || "Sin ubicación"}</span>
+                    </button>
+                  </div>
+                </>
               ) : (
-                <span className={styles.iniciales}>{iniciales}</span>
-              )}
-              <div className={styles.nombreBloque}>
-                <strong>{datosListos ? nombreUsuario : ""}</strong>
-                {compartida ? (
-                  <span className={styles.lugarPerfil}>
-                    <IconoUbicacion />
-                    <span>{tomaActual.lugar?.trim() || "Sin ubicación"}</span>
-                  </span>
-                ) : (
+                <>
                   <button
                     type="button"
-                    className={styles.lugarPerfil}
-                    onClick={() => setEditando(true)}
+                    className={styles.perfilBoton}
+                    onClick={onAbrirPerfil}
+                    aria-label="Abrir mi perfil"
                   >
-                    <IconoUbicacion />
-                    <span>{tomaActual.lugar?.trim() || "Sin ubicación"}</span>
-                    <b className={styles.editar} aria-hidden="true">
-                      ✎
-                    </b>
+                    {avatarUrl ? (
+                      <img
+                        className={`${styles.iniciales} ${styles.circuloFoto}`}
+                        src={avatarUrl}
+                        alt="Foto de perfil"
+                      />
+                    ) : (
+                      <span className={styles.iniciales}>{iniciales}</span>
+                    )}
+                    <span className={styles.nombreBloque}>
+                      <strong>{datosListos ? nombreUsuario : ""}</strong>
+                    </span>
                   </button>
-                )}
-              </div>
+                  <div className={styles.lugarPerfil}>
+                    <button
+                      type="button"
+                      className={styles.lugarPerfilBoton}
+                      onClick={abrirMapa}
+                      aria-label="Ver la dirección en el mapa"
+                    >
+                      <IconoUbicacion />
+                      <span>{tomaActual.lugar?.trim() || "Sin ubicación"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.editarLugar}
+                      onClick={() => setEditando(true)}
+                      aria-label="Editar la dirección"
+                    >
+                      ✎
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
             {editandoReflexion ? (
               <form

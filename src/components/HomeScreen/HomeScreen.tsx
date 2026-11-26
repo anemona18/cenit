@@ -50,6 +50,7 @@ type HomeScreenProps = {
   notificacion: boolean;
   onNotificacionCerrar: () => void;
   onAbrirAjustes: () => void;
+  onAbrirPerfil: () => void;
   onAbrirMapa: () => void;
   onAbrirLugar: (foco: FocoMapa) => void;
   /** La guía avanza cuando la persona pulsa «Tarde» para ver el atardecer. */
@@ -101,6 +102,7 @@ export function HomeScreen({
   notificacion,
   onNotificacionCerrar,
   onAbrirAjustes,
+  onAbrirPerfil,
   onAbrirMapa,
   onAbrirLugar,
   onGuiaTarde,
@@ -361,17 +363,27 @@ export function HomeScreen({
       </div>
 
       <header className={styles.datosInicio}>
-        <div className={styles.perfil}>
+        <button
+          type="button"
+          className={styles.perfil}
+          onClick={onAbrirPerfil}
+          aria-label="Abrir mi perfil"
+        >
           <img src={perfil} alt="" aria-hidden="true" />
           <span>{datosListos ? nombre : ""}</span>
-        </div>
-        <div className={styles.ubicacionTop}>
+        </button>
+        <button
+          type="button"
+          className={styles.ubicacionTop}
+          onClick={onAbrirMapa}
+          aria-label="Ver mi ubicación en el mapa"
+        >
           <img src={ubicacionTop} alt="" aria-hidden="true" />
           <span>
             <span className={styles.ubicacionCorta}>{lugar?.nombre ?? "Ubicando…"}</span>
             <span className={styles.ciudad}>{lugar?.ciudad ?? ""}</span>
           </span>
-        </div>
+        </button>
         <button
           type="button"
           className={styles.campanaBoton}

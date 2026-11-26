@@ -253,6 +253,19 @@ export default function App() {
     setTab("home");
   };
 
+  /* Al tocar nuestro propio perfil en cualquier pantalla se abre Perfil. */
+  const abrirPerfil = useCallback(() => {
+    setTab("perfil");
+    setScreen("perfil");
+  }, []);
+
+  /* Al tocar una direccion en el detalle se abre el mapa centrado en esa foto. */
+  const abrirMapaDesdeDetalle = useCallback((foco: FocoMapa) => {
+    setTomaFocoMapa(foco);
+    setTab("mapa");
+    setScreen("mapa");
+  }, []);
+
   const abrirFotoCompartida = (toma: TomaCompartida, vuelveA: Screen) => {
     setDetalleCompartida(toma);
     setTomaDetalle({
@@ -298,6 +311,7 @@ export default function App() {
       <HomeScreen
         active={tab}
         onTabChange={handleTab}
+        onAbrirPerfil={abrirPerfil}
         notificacion={notificacion}
         onNotificacionCerrar={cerrarNotificacion}
         onAbrirAjustes={() => {
@@ -339,6 +353,7 @@ export default function App() {
       <AmigosScreen
         activo={tab}
         onTabChange={handleTab}
+        onAbrirPerfil={abrirPerfil}
         onAbrirLugar={(toma) => {
           setTomaFocoMapa(toma);
           setTab("mapa");
@@ -402,6 +417,8 @@ export default function App() {
         activo={tab}
         onBack={() => setScreen(detalleVuelveA)}
         onTabChange={handleTab}
+        onAbrirPerfil={abrirPerfil}
+        onAbrirMapa={abrirMapaDesdeDetalle}
         onLugarActualizado={() => setVersionPerfil((version) => version + 1)}
         compartida={detalleCompartida}
       />

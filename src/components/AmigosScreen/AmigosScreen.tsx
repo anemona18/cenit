@@ -48,6 +48,7 @@ import styles from "./AmigosScreen.module.css";
 type AmigosScreenProps = {
   activo: TabId;
   onTabChange: (tab: TabId) => void;
+  onAbrirPerfil: () => void;
   onAbrirLugar: (foco: FocoMapa) => void;
   onAbrirFoto: (toma: TomaCompartida) => void;
   onAbrirTomaPropia: (toma: TomaGuardada) => void;
@@ -128,6 +129,7 @@ function datosCamara(toma: TomaCompartida) {
 export function AmigosScreen({
   activo,
   onTabChange,
+  onAbrirPerfil,
   onAbrirLugar,
   onAbrirFoto,
   onAbrirTomaPropia,
@@ -314,15 +316,14 @@ export function AmigosScreen({
   };
 
   const abrirMapa = (toma: TomaCompartida) => {
-    if (typeof toma.lat !== "number" || typeof toma.lon !== "number") return;
     const comoToma: TomaGuardada = {
       id: toma.id,
       archivo: "",
       reflexion: toma.reflexion,
       compartir: true,
       fecha: toma.fecha,
-      lat: toma.lat,
-      lon: toma.lon,
+      ...(typeof toma.lat === "number" ? { lat: toma.lat } : {}),
+      ...(typeof toma.lon === "number" ? { lon: toma.lon } : {}),
       lugar: toma.lugar ?? undefined,
     };
     onAbrirLugar({ toma: comoToma, fuente: "amigos" });
@@ -347,12 +348,19 @@ export function AmigosScreen({
     <main className={styles.screen}>
       <div className={styles.contenido}>
         <header className={styles.cabecera}>
-          {avatarUrl ? (
-            <img className={styles.avatarCabecera} src={avatarUrl} alt="" aria-hidden="true" />
-          ) : (
-            <span className={styles.avatarIniciales}>{iniciales(nombreCabecera)}</span>
-          )}
-          <h1 className={styles.nombre}>{nombreCabecera}</h1>
+          <button
+            type="button"
+            className={styles.perfilCabeceraBoton}
+            onClick={onAbrirPerfil}
+            aria-label="Abrir mi perfil"
+          >
+            {avatarUrl ? (
+              <img className={styles.avatarCabecera} src={avatarUrl} alt="" aria-hidden="true" />
+            ) : (
+              <span className={styles.avatarIniciales}>{iniciales(nombreCabecera)}</span>
+            )}
+            <h1 className={styles.nombre}>{nombreCabecera}</h1>
+          </button>
           <button
             type="button"
             className={`${styles.corazonCabeceraBoton} ${
@@ -503,10 +511,15 @@ export function AmigosScreen({
                   )}
                   <span className={styles.datosAutor}>
                     <strong>{toma.autor}</strong>
-                    <span className={styles.lugar}>
+                    <button
+                      type="button"
+                      className={styles.lugar}
+                      onClick={() => abrirMapa(toma)}
+                      aria-label={`Ver ${toma.lugar?.trim() || "Sin ubicación"} en el mapa`}
+                    >
                       <img src={ubicacionIcono} alt="" aria-hidden="true" />
                       {toma.lugar?.trim() || "Sin ubicación"}
-                    </span>
+                    </button>
                   </span>
                   <time className={styles.fecha} dateTime={toma.fecha}>
                     {fechaCorta(toma.fecha)}

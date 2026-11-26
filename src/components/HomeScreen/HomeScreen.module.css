@@ -103,6 +103,13 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .perfil img {
@@ -124,6 +131,13 @@
   gap: 6px;
   width: 129px;
   min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .ubicacionTop img {

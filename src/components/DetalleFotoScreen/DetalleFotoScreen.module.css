@@ -91,6 +91,7 @@
 }
 
 .lugarCabecera {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -100,7 +101,14 @@
   background: transparent;
   color: inherit;
   font: var(--fw-regular) 14px / 1 var(--font-body);
+  text-align: left;
   cursor: pointer;
+}
+
+.lugarCabecera::before {
+  content: "";
+  position: absolute;
+  inset: -15px 0;
 }
 
 .lugarCabecera svg {
@@ -394,6 +402,34 @@
   gap: 13px;
 }
 
+/* En una foto propia, avatar y nombre son pulsables; la ubicacion queda
+ * debajo del nombre como boton independiente para poder editarla. */
+.nombreIconoPropio {
+  display: grid;
+  grid-template-columns: 42.28px minmax(0, 1fr);
+  column-gap: 13px;
+  row-gap: 4px;
+  align-items: start;
+}
+
+.perfilBoton {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 42.28px minmax(0, 1fr);
+  column-gap: 13px;
+  align-items: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nombreIconoPropio > .lugarPerfil {
+  grid-column: 2;
+}
+
 .iniciales {
   display: grid;
   width: 42.28px;
@@ -428,12 +464,28 @@
   align-items: center;
   gap: 4px;
   max-width: 100%;
+}
+
+.lugarPerfilBoton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--color-beige);
   font: var(--fw-regular) 14px / 1 var(--font-body);
+  text-align: left;
   cursor: pointer;
+}
+
+/* Zona tactil de 44 px sin añadir espacio visible alrededor del texto. */
+.lugarPerfilBoton::before {
+  content: "";
+  position: absolute;
+  inset: -14px 0;
 }
 
 .lugarPerfil svg {
@@ -443,12 +495,29 @@
   color: var(--color-beige);
 }
 
-.lugarPerfil .editar {
-  font-size: 15px;
+/* El lápiz sigue editando la dirección; el texto ya abre el mapa. */
+.editarLugar {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--color-beige);
+  font-size: 15px;
+  line-height: 1;
+  transform: scaleX(-1);
+  cursor: pointer;
+}
+
+.editarLugar::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
 }
 
 .lugarPerfil span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

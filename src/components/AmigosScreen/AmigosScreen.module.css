@@ -28,6 +28,20 @@
   gap: 10px;
 }
 
+.perfilCabeceraBoton {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
 .avatarCabecera {
   width: 30px;
   height: 30px;
@@ -392,11 +406,24 @@
 }
 
 .lugar {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--color-beige);
   font: var(--fw-regular) 14px / 1.2 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lugar::before {
+  content: "";
+  position: absolute;
+  inset: -14px 0;
 }
 
 .lugar img {
