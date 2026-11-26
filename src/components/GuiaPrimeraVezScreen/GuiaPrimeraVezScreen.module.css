@@ -1,0 +1,105 @@
+/* Guía interactiva: un bocadillo pequeño junto al control real, sin oscurecer la app. */
+.raiz {
+  position: fixed;
+  inset: 0;
+  /* Por encima de Leaflet (650/700) y de las capas propias del mapa (1100). */
+  z-index: 2000;
+  pointer-events: none;
+}
+
+.foco {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 4px rgba(255, 255, 255, 0.18),
+    0 0 18px rgba(255, 255, 255, 0.3);
+  pointer-events: none;
+  animation: latido 1.8s ease-in-out infinite;
+}
+
+.globo {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--color-borde-sutil);
+  border-radius: 14px;
+  background: var(--color-azul-profundo);
+  box-shadow: var(--shadow-sutil);
+  color: var(--color-blanco);
+  pointer-events: auto;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin: -6px -4px 2px;
+}
+
+.contador {
+  font: var(--fw-medium) 12px / 1 var(--font-body);
+  opacity: 0.78;
+}
+
+.saltar {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--color-blanco);
+  font: var(--fw-medium) var(--fs-cuerpo) / 1 var(--font-body);
+}
+
+.texto {
+  margin: 0;
+  font: var(--fw-regular) var(--fs-cuerpo) / 1.45 var(--font-body);
+}
+
+.listo {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--color-beige);
+  color: var(--color-azul-profundo);
+  font: var(--fw-semibold) var(--fs-cuerpo) / 1 var(--font-body);
+}
+
+.arriba::after,
+.abajo::after {
+  content: "";
+  position: absolute;
+  left: var(--flecha-x);
+  transform: translateX(-50%);
+  border: 8px solid transparent;
+}
+
+.arriba::after {
+  bottom: -8px;
+  border-top-color: var(--color-azul-profundo);
+}
+
+.abajo::after {
+  top: -8px;
+  border-bottom-color: var(--color-azul-profundo);
+}
+
+@keyframes latido {
+  50% {
+    box-shadow:
+      0 0 0 7px rgba(255, 255, 255, 0.1),
+      0 0 22px rgba(255, 255, 255, 0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foco {
+    animation: none;
+  }
+}

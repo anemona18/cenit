@@ -173,7 +173,6 @@ export async function sincronizarPerfil(): Promise<void> {
   };
   if (fotoUrl) datos.fotoUrl = fotoUrl;
   await setDoc(doc(baseDatos, "perfiles", uid), datos, { merge: true });
-  console.info("[CENIT] perfil listo para buscar:", nombre, apodo || "(sin apodo)");
 }
 
 function perfilDesdeDocumento(id: string, datos: Record<string, unknown>): Perfil {
@@ -246,7 +245,6 @@ export async function invitarPorPerfil(
     estado: "pendiente",
     creado: serverTimestamp(),
   });
-  console.info("[CENIT] invitación enviada:", persona.nombre);
   return "enviada";
 }
 
@@ -308,7 +306,6 @@ export async function aceptarInvitacion(invitacion: Invitacion): Promise<void> {
     estado: "aceptada",
     actualizado: serverTimestamp(),
   });
-  console.info("[CENIT] invitación aceptada:", invitacion.deNombre);
 }
 
 export async function rechazarInvitacion(invitacion: Invitacion): Promise<void> {
@@ -380,7 +377,6 @@ export async function eliminarAmigo(amigo: Amigo): Promise<void> {
       console.warn("[CENIT] no se pudo retirar la invitación:", error);
     }
   }
-  console.info("[CENIT] amigo eliminado:", amigo.nombre);
 }
 
 /** Fotos que un amigo ha marcado como compartidas, sin datos de ejemplo. */
@@ -542,7 +538,6 @@ export async function anadirComentario(toma: TomaCompartida, textoComentario: st
 export async function fotoCompartidaEstaGuardada(id: string): Promise<boolean> {
   const tomas = await obtenerTomas();
   const encontrada = tomas.some((toma) => toma.origenCompartidaId === id);
-  console.info("[CENIT] comprobando guardada:", id, encontrada, "tomas:", tomas.length);
   return encontrada;
 }
 

@@ -34,10 +34,13 @@ type MapaScreenProps = {
   onAbrirToma: (toma: TomaGuardada) => void;
   onAbrirCompartida: (toma: TomaCompartida) => void;
   /* Si llega desde "Lugares cerca de ti", el mapa abre directamente esa foto. */
-  foco?: TomaGuardada | null;
+  foco?: FocoMapa | null;
 };
 
-type FuenteMapa = "mias" | "amigos";
+export type FuenteMapa = "mias" | "amigos";
+
+/** Lugar al que va el mapa, con la pestaña donde está su marca real. */
+export type FocoMapa = { toma: TomaGuardada; fuente: FuenteMapa };
 
 type MomentoEnMapa = {
   toma: TomaGuardada;
@@ -119,7 +122,7 @@ function dispositivoDe(toma: TomaGuardada): string {
 }
 
 /* La ficha del mapa espera una TomaGuardada; la compartida se adapta sin tocarla. */
-function compartidaAToma(toma: TomaCompartida): TomaGuardada {
+export function compartidaAToma(toma: TomaCompartida): TomaGuardada {
   return {
     id: toma.id,
     archivo: toma.url,
@@ -338,14 +341,15 @@ export function MapaScreen({
   const momentosAmigosRef = useRef<MomentoEnMapa[]>([]);
   const posicionRef = useRef<Posicion | null>(null);
   const popupsRef = useRef<Map<string, L.Marker>>(new Map());
-  const focoRef = useRef<TomaGuardada | null>(foco ?? null);
+  const focoInicial = foco ?? null;
+  const focoRef = useRef<FocoMapa | null>(focoInicial);
   const abrirRef = useRef(onAbrirToma);
   const abrirCompartidaRef = useRef(onAbrirCompartida);
   abrirRef.current = onAbrirToma;
   abrirCompartidaRef.current = onAbrirCompartida;
 
-  const [fuente, setFuente] = useState<FuenteMapa>("mias");
-  const fuenteRef = useRef<FuenteMapa>(fuente);
+  const [fuente, setFuente] = useState<FuenteMapa>(focoInicial?.fuente ?? "mias");
+  const fuenteRef = useRef<FuenteMapa>(focoInicial?.fuente ?? "mias");
   const primeraFuente = useRef(true);
   const [estado, setEstado] = useState<"ubicando" | "con" | "sin">("ubicando");
   const [nombreLugar, setNombreLugar] = useState("");
@@ -414,9 +418,13 @@ export function MapaScreen({
 
     /* Al venir de un lugar concreto, se abre su foto sin buscarla. */
     const foco = focoRef.current;
-    if (foco && typeof foco.lat === "number" && typeof foco.lon === "number") {
-      mapa.setView([foco.lat, foco.lon], 16, { animate: false });
-      popupsRef.current.get(foco.id)?.openPopup();
+    if (
+      foco &&
+      typeof foco.toma.lat === "number" &&
+      typeof foco.toma.lon === "number"
+    ) {
+      mapa.setView([foco.toma.lat, foco.toma.lon], 16, { animate: false });
+      popupsRef.current.get(foco.toma.id)?.openPopup();
       return;
     }
 
@@ -441,6 +449,18 @@ export function MapaScreen({
       });
     }
   }, [momentosVisibles]);
+
+  /* Un lugar de la Home o de Amigos llega con su pestaña: la seleccionamos y
+   * centramos el mapa en esa marca real. */
+  useEffect(() => {
+    focoRef.current = foco ?? null;
+    if (foco) {
+      fuenteRef.current = foco.fuente;
+      setFuente(foco.fuente);
+    }
+    pintar();
+    ajustarVista();
+  }, [foco, pintar, ajustarVista]);
 
   /* El mapa se crea una sola vez; las fotos y la ubicacion se pintan despues. */
   useEffect(() => {
@@ -609,6 +629,12 @@ export function MapaScreen({
     };
   }, [pintar, ajustarVista]);
 
+  const seleccionarFuente = useCallback((siguiente: FuenteMapa) => {
+    /* Si la persona elige otra pestaña, el lugar anterior deja de tener foco. */
+    focoRef.current = null;
+    setFuente(siguiente);
+  }, []);
+
   /* Al cambiar de pestaña se repinta y se ajusta la vista a esa selección. */
   useEffect(() => {
     fuenteRef.current = fuente;
@@ -616,7 +642,6 @@ export function MapaScreen({
       primeraFuente.current = false;
       return;
     }
-    focoRef.current = null;
     pintar();
     ajustarVista();
   }, [fuente, pintar, ajustarVista]);
@@ -644,7 +669,7 @@ export function MapaScreen({
         <button
           type="button"
           className={`${styles.pestana} ${fuente === "mias" ? styles.pestanaActiva : ""}`}
-          onClick={() => setFuente("mias")}
+          onClick={() => seleccionarFuente("mias")}
           aria-pressed={fuente === "mias"}
         >
           Mis fotos
@@ -652,7 +677,7 @@ export function MapaScreen({
         <button
           type="button"
           className={`${styles.pestana} ${fuente === "amigos" ? styles.pestanaActiva : ""}`}
-          onClick={() => setFuente("amigos")}
+          onClick={() => seleccionarFuente("amigos")}
           aria-pressed={fuente === "amigos"}
         >
           Amigos

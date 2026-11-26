@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 import styles from "./OnboardingScreen.module.css";
 
@@ -38,26 +38,50 @@ const TARJETAS = [
 const FONDOS = [fondo1, fondo2, fondo3];
 /* Iconos exportados tal cual de los componentes de Figma. */
 const ICONOS = { sol: iconoSol, camara: iconoCamara, amigos: iconoAmigos };
-/* Posiciones del sol en cada frame (sobre 440 x 956). */
-const SOLES = [
-  { left: "6.14%", top: "22.9%" },
-  { left: "40.23%", top: "17.9%" },
-  { left: "73.18%", top: "22.6%" },
-];
+
+/* Los círculos no cambian de sitio de golpe: recorren el arco de Figma.
+ * Ángulos medidos desde lo alto de la elipse (izquierda, centro, derecha). */
+const ANGULOS = [-25, 0, 25];
+
+function posicionEnOrbita(grados: number): CSSProperties {
+  const radianes = (grados * Math.PI) / 180;
+  const x = Math.sin(radianes);
+  const y = Math.cos(radianes);
+  return {
+    left: `calc(49.89cqw + 81.25cqw * ${x.toFixed(4)})`,
+    /* Se mide desde el borde superior del arco (22.28%), no desde una
+     * proporción fija de altura: así el centro cae sobre la circunferencia
+     * aunque el móvil tenga otra proporción de pantalla. */
+    top: `calc(22.28% + 115.9cqw * ${(1 - y).toFixed(4)})`,
+  };
+}
 
 export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
   const [paso, setPaso] = useState(0);
 
   return (
-    <main
-      className={styles.pantalla}
-      style={{ backgroundImage: `url(${FONDOS[paso]})` }}
-    >
-      {/* Arco grande y sol de los frames de Figma ("Ellipse del fondo on"). */}
+    <main className={styles.pantalla}>
+      {/* Los tres fondos se funden unos con otros en vez de cambiar de frame. */}
+      {FONDOS.map((fondo, indice) => (
+        <div
+          key={fondo}
+          className={`${styles.fondo} ${indice === paso ? styles.fondoVisible : ""}`}
+          style={{ backgroundImage: `url(${fondo})` }}
+          aria-hidden="true"
+        />
+      ))}
+
+      {/* Arco grande de Figma ("Ellipse del fondo on"). */}
       <div className={styles.arco} aria-hidden="true" />
 
-      <div className={styles.solDecorativo} style={SOLES[paso]} aria-hidden="true">
-        <div className={styles.puntoSol} />
+      <div className={styles.orbita} aria-hidden="true">
+        <div
+          className={styles.resplandor}
+          style={posicionEnOrbita(ANGULOS[paso])}
+        />
+        <div className={styles.solDecorativo} style={posicionEnOrbita(ANGULOS[paso])}>
+          <div className={styles.puntoSol} />
+        </div>
       </div>
 
       <button
@@ -72,7 +96,7 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
         {TARJETAS.map((tarjeta, indice) => (
           <section
             key={tarjeta.titulo}
-            className={`${styles.tarjeta} ${tarjeta.oscura ? styles.tarjetaOscura : styles.tarjetaClara}`}
+            className={`${styles.tarjeta} ${tarjeta.oscura ? styles.tarjetaOscura : styles.tarjetaClara} ${indice === paso ? styles.tarjetaActiva : ""}`}
             style={{ left: `calc(50% + ${(indice - paso) * 92.3}cqw)` }}
             aria-hidden={indice !== paso}
           >

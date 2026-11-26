@@ -6,8 +6,19 @@ import { Toggle } from "../Toggle/Toggle";
 import { diasSinDatos, obtenerTiempo, type TiempoActual } from "../../services/tiempo";
 import { lugarDe, type Lugar } from "../../services/contexto";
 import { obtenerUsuario, usuarioEnCache } from "../../services/usuario";
-import { apodoEnCache, leerApodo } from "../../services/amigos";
+import {
+  apodoEnCache,
+  leerApodo,
+  obtenerAmigos,
+  tomasCompartidasDe,
+  type TomaCompartida,
+} from "../../services/amigos";
 import { obtenerTomas, type TomaGuardada } from "../../services/guardado";
+import {
+  compartidaAToma,
+  type FocoMapa,
+  type FuenteMapa,
+} from "../MapaScreen/MapaScreen";
 import {
   guardarNotificaciones,
   obtenerNotificaciones,
@@ -40,10 +51,15 @@ type HomeScreenProps = {
   onNotificacionCerrar: () => void;
   onAbrirAjustes: () => void;
   onAbrirMapa: () => void;
-  onAbrirLugar: (toma: TomaGuardada) => void;
+  onAbrirLugar: (foco: FocoMapa) => void;
+  /** La guía avanza cuando la persona pulsa «Tarde» para ver el atardecer. */
+  onGuiaTarde?: () => void;
 };
 
-type LugarReal = { nombre: string; datos: string; toma: TomaGuardada };
+type LugarReal = { nombre: string; datos: string; foco: FocoMapa };
+
+/* Candidato real con la pestaña del mapa donde vive su marca. */
+type CandidatoLugar = { toma: TomaGuardada; fuente: FuenteMapa };
 
 /* Distancia real entre dos puntos, para elegir lugares cercanos. */
 function distanciaKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -87,6 +103,7 @@ export function HomeScreen({
   onAbrirAjustes,
   onAbrirMapa,
   onAbrirLugar,
+  onGuiaTarde,
 }: HomeScreenProps): ReactNode {
   const [periodo, setPeriodo] = useState<"manana" | "tarde">("manana");
   const [ahora, setAhora] = useState(() => new Date());
@@ -105,32 +122,69 @@ export function HomeScreen({
     comentarios: false,
   });
   const [lugaresReales, setLugaresReales] = useState<LugarReal[]>([]);
-  const [tomasParaLugares, setTomasParaLugares] = useState<TomaGuardada[]>([]);
+  const [candidatosLugares, setCandidatosLugares] = useState<CandidatoLugar[]>([]);
   const [posicion, setPosicion] = useState<{ lat: number; lon: number } | null>(null);
+  const [estadoUbicacion, setEstadoUbicacion] = useState<"ubicando" | "con" | "sin">("ubicando");
 
-  /* Solo se tienen en cuenta fotos con coordenadas y nombre de lugar. */
+  /* Lugares reales: mis fotos del móvil y las que mis amigos han compartido.
+   * Las copias guardadas de amigos se identifican con su publicación original
+   * para que el mismo sitio no aparezca dos veces. */
   useEffect(() => {
     let vivo = true;
-    void obtenerTomas()
-      .then((tomas) => {
-        if (vivo) {
-          setTomasParaLugares(
-            tomas.filter(
-              (toma) => typeof toma.lat === "number" && typeof toma.lon === "number",
-            ),
-          );
+    void (async () => {
+      const candidatos: CandidatoLugar[] = [];
+      const vistos = new Set<string>();
+
+      try {
+        const tomas = await obtenerTomas();
+        for (const toma of tomas) {
+          if (typeof toma.lat !== "number" || typeof toma.lon !== "number") continue;
+          const id = toma.origenCompartidaId ?? toma.id;
+          if (vistos.has(id)) continue;
+          vistos.add(id);
+          candidatos.push({
+            fuente: toma.origenCompartidaId ? "amigos" : "mias",
+            toma: toma.origenCompartidaId ? { ...toma, id } : toma,
+          });
         }
-      })
-      .catch((error) => console.warn("[CENIT] lugares de la Home no disponibles:", error));
+      } catch (error) {
+        console.warn("[CENIT] mis lugares de la Home no disponibles:", error);
+      }
+
+      try {
+        const amigos = await obtenerAmigos();
+        const grupos = await Promise.all(
+          amigos.map((amigo) =>
+            tomasCompartidasDe(amigo).catch(() => [] as TomaCompartida[]),
+          ),
+        );
+        for (const compartida of grupos.flat()) {
+          if (typeof compartida.lat !== "number" || typeof compartida.lon !== "number") continue;
+          if (vistos.has(compartida.id)) continue;
+          vistos.add(compartida.id);
+          candidatos.push({ fuente: "amigos", toma: compartidaAToma(compartida) });
+        }
+      } catch (error) {
+        console.warn("[CENIT] lugares de amigos no disponibles:", error);
+      }
+
+      if (vivo) setCandidatosLugares(candidatos);
+    })();
     return () => {
       vivo = false;
     };
   }, []);
 
-  /* "Cerca de ti" es una distancia real: hasta 25 km desde tu posición. */
+  /* "Cerca de ti" es una distancia real: hasta 25 km desde tu posición.
+   * Sin posición no se muestra ningún lugar lejano como si fuera cercano. */
   useEffect(() => {
-    const agrupados = new Map<string, { toma: TomaGuardada; cantidad: number; distancia: number }>();
-    for (const toma of tomasParaLugares) {
+    if (estadoUbicacion !== "con" || !posicion) {
+      setLugaresReales([]);
+      return;
+    }
+    const agrupados = new Map<string, CandidatoLugar & { cantidad: number; distancia: number }>();
+    for (const candidato of candidatosLugares) {
+      const { toma, fuente } = candidato;
       const nombre = toma.lugar?.trim();
       if (!nombre || nombre === "Sin ubicación") continue;
       if (/^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(nombre)) continue;
@@ -142,11 +196,12 @@ export function HomeScreen({
 
       const actual = agrupados.get(nombre);
       if (!actual) {
-        agrupados.set(nombre, { toma, cantidad: 1, distancia });
+        agrupados.set(nombre, { toma, fuente, cantidad: 1, distancia });
       } else {
         actual.cantidad += 1;
         if (distancia < actual.distancia) {
           actual.toma = toma;
+          actual.fuente = fuente;
           actual.distancia = distancia;
         }
       }
@@ -156,15 +211,15 @@ export function HomeScreen({
       [...agrupados.values()]
         .sort((a, b) => a.distancia - b.distancia)
         .slice(0, 3)
-        .map(({ toma, cantidad, distancia }) => ({
+        .map(({ toma, fuente, cantidad, distancia }) => ({
           nombre: toma.lugar ?? "",
           datos: posicion
             ? `${distanciaTexto(distancia)} • ${cantidad} ${cantidad === 1 ? "momento" : "momentos"}`
             : `${cantidad} ${cantidad === 1 ? "momento" : "momentos"}`,
-          toma,
+          foco: { toma, fuente },
         })),
     );
-  }, [tomasParaLugares, posicion]);
+  }, [candidatosLugares, posicion, estadoUbicacion]);
 
   /* La hora se refresca sola cada medio minuto, sin tocar nada mas. */
   useEffect(() => {
@@ -232,6 +287,7 @@ export function HomeScreen({
   /* Pedimos la ubicacion y con ella consultamos el tiempo real de Open-Meteo. */
   useEffect(() => {
     let vivo = true;
+    let conCoordenadas = false;
     void (async () => {
       try {
         const actual = await Geolocation.checkPermissions();
@@ -240,7 +296,10 @@ export function HomeScreen({
             ? actual
             : await Geolocation.requestPermissions({ permissions: ["location"] });
         if (permiso.location !== "granted") {
-          if (vivo) setLugar({ nombre: "Sin ubicación", ciudad: "" });
+          if (vivo) {
+            setLugar({ nombre: "Sin ubicación", ciudad: "" });
+            setEstadoUbicacion("sin");
+          }
           return;
         }
 
@@ -253,13 +312,18 @@ export function HomeScreen({
 
         const lat = posicion.coords.latitude;
         const lon = posicion.coords.longitude;
+        /* La posición se guarda antes de pedir el tiempo: si el tiempo falla,
+         * los lugares cercanos siguen pudiendo filtrarse por distancia. */
+        conCoordenadas = true;
+        setPosicion({ lat, lon });
+        setEstadoUbicacion("con");
         const [datos, nombreLugar] = await Promise.all([obtenerTiempo(lat, lon), lugarDe(lat, lon)]);
         if (vivo) {
           setTiempo(datos);
           setLugar(nombreLugar);
-          setPosicion({ lat, lon });
         }
       } catch (error) {
+        if (vivo && !conCoordenadas) setEstadoUbicacion("sin");
         console.warn("[CENIT] tiempo real no disponible:", error);
       }
     })();
@@ -272,17 +336,9 @@ export function HomeScreen({
    * Se repite al cambiar un interruptor porque las horas son de Open-Meteo. */
   useEffect(() => {
     if (!posicion) return;
-    let vivo = true;
-    void sincronizarAvisos(posicion)
-      .then((estado) => {
-        if (vivo) console.info("[CENIT] estado de avisos:", estado);
-      })
-      .catch((error) => {
-        console.warn("[CENIT] no se pudieron programar los avisos:", error);
-      });
-    return () => {
-      vivo = false;
-    };
+    void sincronizarAvisos(posicion).catch((error) => {
+      console.warn("[CENIT] no se pudieron programar los avisos:", error);
+    });
   }, [posicion, avisos]);
 
   const horaTexto = new Intl.DateTimeFormat("es-ES", {
@@ -349,8 +405,12 @@ export function HomeScreen({
             </button>
             <button
               type="button"
+              data-guia="tarde"
               className={`${styles.pestana} ${periodo === "tarde" ? `${styles.pestanaActiva} ${styles.glass}` : ""}`}
-              onClick={() => setPeriodo("tarde")}
+              onClick={() => {
+                setPeriodo("tarde");
+                onGuiaTarde?.();
+              }}
             >
               Tarde
             </button>
@@ -501,7 +561,7 @@ export function HomeScreen({
                   <button
                     type="button"
                     className={styles.filaLugar}
-                    onClick={() => onAbrirLugar(lugar.toma)}
+                    onClick={() => onAbrirLugar(lugar.foco)}
                     aria-label={`Ir a la foto de ${lugar.nombre} en el mapa`}
                   >
                     <span className={styles.iconoLugar}>
@@ -521,7 +581,11 @@ export function HomeScreen({
             </div>
           ) : (
             <p className={styles.sinLugares}>
-              Cuando haya fotos cerca de ti, aparecerán aquí.
+              {estadoUbicacion === "ubicando"
+                ? "Ubicando…"
+                : estadoUbicacion === "sin"
+                  ? "Sin ubicación"
+                  : "Cuando haya fotos cerca de ti, aparecerán aquí."}
             </p>
           )}
         </section>

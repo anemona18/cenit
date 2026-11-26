@@ -52,7 +52,6 @@ async function leerValorTomas(): Promise<string | null> {
   if (!anterior.value) return null;
   await Preferences.set({ key: clave, value: anterior.value });
   await Preferences.set({ key: claveMigracion(CLAVE_TOMAS), value: "true" });
-  console.info("[CENIT] fotos anteriores separadas por cuenta");
   return anterior.value;
 }
 
@@ -154,7 +153,6 @@ export async function actualizarDatosToma(
   const actualizada: TomaGuardada = { ...tomas[indice], ...cambios };
   tomas[indice] = actualizada;
   await Preferences.set({ key: clavePorCuenta(CLAVE_TOMAS), value: JSON.stringify(tomas) });
-  console.info("[CENIT] toma actualizada:", actualizada.id, cambios);
 
   /* El cambio tambien se refleja en la nube. Si no hay internet, la copia
    * local sigue siendo la correcta y se subira en la proxima sincronizacion. */
@@ -219,17 +217,6 @@ export async function guardarToma(
   tomas.push(nueva);
   await Preferences.set({ key: clavePorCuenta(CLAVE_TOMAS), value: JSON.stringify(tomas) });
 
-  console.info(
-    "[CENIT] toma guardada:",
-    nueva.id,
-    "total:",
-    tomas.length,
-    "lugar:",
-    nueva.lugar ?? "sin ubicación",
-    "exif:",
-    Boolean(nueva.exif),
-  );
-
   /* La foto ya está a salvo en el móvil: la subida va en segundo plano para
    * que el botón de Guardar responda al instante. */
   void import("./nube")
@@ -265,5 +252,4 @@ export async function borrarToma(id: string): Promise<void> {
     console.warn("[CENIT] no se pudo borrar la copia de la nube:", error);
   }
 
-  console.info("[CENIT] toma borrada:", id);
 }

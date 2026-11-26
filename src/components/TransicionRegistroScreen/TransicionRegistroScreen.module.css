@@ -1,0 +1,141 @@
+/* Viaje de los círculos de Inicio 0 a Inicio 1 después del registro.
+ * Se usan las mismas medidas de Figma; solo cambian left/top/tamaño. */
+.pantalla {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+  background: linear-gradient(to bottom, #232357 0%, #1a1a40 100%);
+}
+
+.arco,
+.destello,
+.sol {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  transition:
+    left 1200ms cubic-bezier(0.32, 0.72, 0.25, 1),
+    top 1200ms cubic-bezier(0.32, 0.72, 0.25, 1),
+    width 1200ms cubic-bezier(0.32, 0.72, 0.25, 1),
+    height 1200ms cubic-bezier(0.32, 0.72, 0.25, 1);
+}
+
+/* Destello coral: de (125, 709) en Inicio 0 a 22° del órbita en Inicio 1. */
+.destello {
+  left: calc(28.41% + 21.93cqw);
+  top: calc(64.12% + 21.93cqw);
+  width: 43.86cqw;
+  height: 43.86cqw;
+  border-radius: 50%;
+  background: #e07a5f;
+  filter: blur(clamp(45px, 20cqw, 90px));
+}
+
+.destello.movido {
+  left: calc(50% + 14.73cqw);
+  top: calc(52.5% - 36.46cqw);
+}
+
+/* Órbita grande: de 518 x 515 abajo a 346 x 345 en el centro. */
+.arco {
+  left: 50%;
+  top: calc(68.83% + 58.525cqw);
+  width: 117.73cqw;
+  height: 117.05cqw;
+  border: max(1.5px, 0.45cqw) solid var(--color-blanco);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.arco.movido {
+  top: 52.5%;
+  width: 78.64cqw;
+  height: 78.64cqw;
+}
+
+/* Círculo mediano: de (220, 656) a lo alto de la órbita de Inicio 1. */
+.sol {
+  left: calc(40.23% + 9.885cqw);
+  top: calc(64.12% + 9.885cqw);
+  width: 19.77cqw;
+  height: 19.77cqw;
+  border: max(1.5px, 0.45cqw) solid var(--color-blanco);
+  border-radius: 50%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sol.movido {
+  left: 50%;
+  top: calc(52.5% - 39.32cqw);
+}
+
+.punto {
+  width: 49.43%;
+  height: 49.43%;
+  border-radius: 50%;
+  background: var(--color-blanco);
+}
+
+/* Los botones de Inicio 0 se desvanecen al empezar el movimiento. */
+.botonGoogle,
+.registro {
+  position: absolute;
+  left: 10.68%;
+  width: 78.41cqw;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-blanco);
+  pointer-events: none;
+  transition: opacity 350ms ease-out;
+}
+
+.botonGoogle {
+  top: 82.22%;
+  display: flex;
+  align-items: center;
+  gap: 6.14cqw;
+  height: 13.41cqw;
+  padding: 0 6.14cqw;
+  border-radius: 30px;
+  background: rgba(227, 227, 227, 0.24);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.registro {
+  top: 89.5%;
+  display: grid;
+  place-items: center;
+  font: var(--fw-semibold) clamp(12px, 2.95cqw, 13px) / 1 var(--font-body);
+}
+
+.iconoGoogle {
+  width: 8.41cqw;
+  height: auto;
+  flex: none;
+}
+
+.textoBoton {
+  font: var(--fw-regular) clamp(13px, 3.64cqw, 16px) / 1 var(--font-body);
+  white-space: nowrap;
+}
+
+.oculto {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arco,
+  .destello,
+  .sol,
+  .botonGoogle,
+  .registro {
+    transition-duration: 1ms;
+  }
+}

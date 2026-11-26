@@ -1,3 +1,4 @@
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Preferences } from "@capacitor/preferences";
@@ -10,6 +11,7 @@ import {
   indexedDBLocalPersistence,
   initializeAuth,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithRedirect,
   signOut as signOutWeb,
   type Auth,
@@ -99,11 +101,24 @@ function esperarEstadoInicial(a: Auth): Promise<User | null> {
 }
 
 /*
- * Punto de entrada real: Firebase abre Google dentro de la WebView y vuelve
- * a https://localhost con la sesión. getRedirectResult() la recoge al arrancar.
+ * En el móvil usamos el acceso de Google del propio sistema. Google bloquea el
+ * inicio de sesión dentro de la WebView en algunos dispositivos y se queda
+ * cargando sin volver. En el navegador seguimos con la redirección web.
+ * Devuelve la sesión cuando entra de forma nativa; en la web vuelve a recogerse
+ * con getRedirectResult() al arrancar.
  */
-export async function entrarConGoogleEnWeb(): Promise<void> {
-  await signInWithRedirect(auth(), new GoogleAuthProvider());
+export async function entrarConGoogle(): Promise<SesionWeb | null> {
+  if (!Capacitor.isNativePlatform()) {
+    await signInWithRedirect(auth(), new GoogleAuthProvider());
+    return null;
+  }
+
+  const resultado = await FirebaseAuthentication.signInWithGoogle();
+  const idToken = resultado.credential?.idToken;
+  if (!idToken) throw new Error("Google no devolvió una cuenta.");
+  const credencial = GoogleAuthProvider.credential(idToken);
+  await signInWithCredential(auth(), credencial);
+  return aSesionWeb(auth().currentUser);
 }
 
 export async function sesionWeb(): Promise<SesionWeb | null> {
@@ -111,7 +126,6 @@ export async function sesionWeb(): Promise<SesionWeb | null> {
   try {
     const resultado = await getRedirectResult(a);
     if (resultado?.user) {
-      console.info("[CENIT] sesion web iniciada:", resultado.user.uid);
       return aSesionWeb(resultado.user);
     }
   } catch (error) {
@@ -123,6 +137,13 @@ export async function sesionWeb(): Promise<SesionWeb | null> {
 }
 
 export async function salirDeWeb(): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await FirebaseAuthentication.signOut();
+    } catch (error) {
+      console.warn("[CENIT] no se pudo cerrar Google en el móvil:", error);
+    }
+  }
   await signOutWeb(auth());
 }
 
@@ -235,9 +256,7 @@ async function escribirDocumento(uid: string, toma: TomaGuardada): Promise<void>
 export async function subirToma(toma: TomaGuardada, base64?: string): Promise<void> {
   const uid = uidActual();
   if (!uid) return;
-  console.info("[CENIT] subiendo toma:", toma.id);
   const datos = base64 ?? (await aBase64(await urlDeToma(toma.archivo)));
-  console.info("[CENIT] archivo leido:", toma.archivo);
 
   /* Si el móvil se queda sin red un momento, se vuelve a intentar sola. */
   let ultimoError: unknown = null;
@@ -261,9 +280,7 @@ export async function subirToma(toma: TomaGuardada, base64?: string): Promise<vo
   }
   if (ultimoError) throw ultimoError;
 
-  console.info("[CENIT] archivo subido:", toma.archivo);
   await conTiempoLimite(escribirDocumento(uid, toma), 20000);
-  console.info("[CENIT] toma subida a la nube:", toma.id);
 }
 
 /* Actualiza solo los datos editables sin volver a subir el archivo. */
@@ -333,7 +350,6 @@ async function sincronizarCarpetas(): Promise<void> {
   const uid = uidActual();
   if (!uid) return;
   const instantanea = await getDocs(collection(baseDatos, "usuarios", uid, "carpetas"));
-  console.info("[CENIT] carpetas en la nube:", instantanea.size);
   const locales = await obtenerCarpetas();
   const ids = new Set(locales.map((carpeta) => carpeta.id));
   const resultado: Carpeta[] = [...locales];
@@ -384,12 +400,10 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
   if (!uid) return { subidas: 0, bajadas: 0 };
 
   const instantanea = await getDocs(collection(baseDatos, "usuarios", uid, "tomas"));
-  console.info("[CENIT] sincronizacion: nube", instantanea.size);
   const enNube = new Map<string, Record<string, unknown>>();
   instantanea.forEach((documento) => enNube.set(documento.id, documento.data()));
 
   const locales = await obtenerTomas();
-  console.info("[CENIT] sincronizacion: locales", locales.length);
   const resultado: TomaGuardada[] = [...locales];
   let subidas = 0;
   let bajadas = 0;
@@ -407,7 +421,6 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
   const idsLocales = new Set(locales.map((toma) => toma.id));
   for (const [id, datos] of enNube) {
     if (idsLocales.has(id) || typeof datos.archivo !== "string") continue;
-    console.info("[CENIT] bajando toma de la nube:", id);
     try {
       const bytes = await conTiempoLimite(
         getBytes(ref(almacen, rutaArchivo(uid, datos.archivo))),
@@ -426,20 +439,17 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
     }
   }
 
-  console.info("[CENIT] sincronizacion: bajadas revisadas");
   if (subidas || bajadas) {
     await Preferences.set({
       key: clavePorCuenta("cenit:tomas"),
       value: JSON.stringify(resultado),
     });
   }
-  console.info("[CENIT] sincronizacion: carpetas");
   try {
     await conTiempoLimite(sincronizarCarpetas(), 20000);
   } catch (error) {
     console.warn("[CENIT] no se pudieron sincronizar las carpetas:", error);
   }
 
-  console.info("[CENIT] sincronizacion terminada:", { subidas, bajadas });
   return { subidas, bajadas };
 }

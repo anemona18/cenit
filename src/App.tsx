@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { App as AppNative } from "@capacitor/app";
 import type { PluginListenerHandle } from "@capacitor/core";
@@ -12,13 +12,14 @@ import { BottomNav, type TabId } from "./components/BottomNav/BottomNav";
 import { CameraScreen } from "./components/CameraScreen/CameraScreen";
 import { DetalleFotoScreen } from "./components/DetalleFotoScreen/DetalleFotoScreen";
 import { HomeScreen } from "./components/HomeScreen/HomeScreen";
-import { MapaScreen } from "./components/MapaScreen/MapaScreen";
+import { MapaScreen, type FocoMapa } from "./components/MapaScreen/MapaScreen";
 import { PerfilScreen } from "./components/PerfilScreen/PerfilScreen";
 import { ReflectionScreen } from "./components/ReflectionScreen/ReflectionScreen";
 import { AnimacionInicioScreen } from "./components/AnimacionInicioScreen/AnimacionInicioScreen";
 import { Inicio0Screen } from "./components/Inicio0Screen/Inicio0Screen";
 import { OnboardingScreen } from "./components/OnboardingScreen/OnboardingScreen";
 import { SplashScreen } from "./components/SplashScreen/SplashScreen";
+import { TransicionRegistroScreen } from "./components/TransicionRegistroScreen/TransicionRegistroScreen";
 import {
   cerrarSesion,
   iniciarSesionConGoogle,
@@ -36,6 +37,7 @@ type Entrada =
   | "logo"
   | "onboarding"
   | "inicio0"
+  | "transicion"
   | "animacion"
   | "lista";
 
@@ -60,11 +62,12 @@ export default function App() {
   const [versionPerfil, setVersionPerfil] = useState(0);
   const [tomaDetalle, setTomaDetalle] = useState<TomaGuardada | null>(null);
   const [detalleCompartida, setDetalleCompartida] = useState<TomaCompartida | undefined>(undefined);
-  const [tomaFocoMapa, setTomaFocoMapa] = useState<TomaGuardada | null>(null);
+  const [tomaFocoMapa, setTomaFocoMapa] = useState<FocoMapa | null>(null);
   const [detalleVuelveA, setDetalleVuelveA] = useState<Screen>("perfil");
   const [ajustesEnTomas, setAjustesEnTomas] = useState(false);
   const [entrada, setEntrada] = useState<Entrada>("comprobando");
   const guardandoRef = useRef(false);
+  const volverRef = useRef<() => void>(() => {});
 
   /* Primera vez: logo -> onboarding -> Inicio 0. Sin sesión real de Firebase,
    * Inicio 0 aparece en cada apertura; con sesión, se salta a la animación. */
@@ -135,6 +138,69 @@ export default function App() {
     };
   }, []);
 
+  /* Botón/gesto «atrás» del móvil: vuelve a la pantalla anterior de CENIT.
+   * Escuchar este evento desactiva la salida automática de Android, así que
+   * desde la pantalla principal cerramos la app de forma explícita. */
+  useEffect(() => {
+    let manejador: PluginListenerHandle | undefined;
+    void AppNative.addListener("backButton", () => volverRef.current()).then(
+      (handle) => {
+        manejador = handle;
+      },
+    );
+    return () => {
+      void manejador?.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    volverRef.current = () => {
+      if (notificacion) {
+        setNotificacion(false);
+        return;
+      }
+      if (entrada !== "lista") {
+        /* Durante la animación y la transición de registro no hacemos nada;
+         * en Inicio 0 sí sale de la app. */
+        if (entrada !== "animacion" && entrada !== "transicion") {
+          void AppNative.exitApp();
+        }
+        return;
+      }
+      if (screen === "detalle") {
+        setTomaDetalle(null);
+        setDetalleCompartida(undefined);
+        if (detalleVuelveA === "home" || detalleVuelveA === "mapa" || detalleVuelveA === "amigos" || detalleVuelveA === "perfil") {
+          setTab(detalleVuelveA);
+        } else {
+          setTab("perfil");
+        }
+        setScreen(detalleVuelveA);
+        return;
+      }
+      if (screen === "reflexion") {
+        setScreen("camara");
+        return;
+      }
+      if (screen === "camara") {
+        goHome();
+        return;
+      }
+      if (screen === "ajustes") {
+        setAjustesEnTomas(false);
+        setTab("perfil");
+        setScreen("perfil");
+        return;
+      }
+      if (screen === "muestra") {
+        goHome();
+        return;
+      }
+      /* Ya estamos en una pestaña principal: el móvil sale de la app. */
+      void AppNative.exitApp();
+    };
+  });
+
   const cerrarNotificacion = useCallback(() => setNotificacion(false), []);
   const terminarLogo = useCallback(() => setEntrada("onboarding"), []);
   const terminarOnboarding = useCallback(() => {
@@ -142,9 +208,12 @@ export default function App() {
     setEntrada("inicio0");
   }, []);
   const terminarAnimacion = useCallback(() => setEntrada("lista"), []);
+  const terminarTransicion = useCallback(() => setEntrada("animacion"), []);
   const iniciarSesion = useCallback(async () => {
     await iniciarSesionConGoogle();
-    setEntrada("animacion");
+    /* Solo después de registrarnos hacemos viajar los círculos de Inicio 0
+     * hasta Inicio 1. Al arrancar con sesión guardada se va directo animacion. */
+    setEntrada("transicion");
     void sincronizarConNube().catch((error) =>
       console.warn("[CENIT] no se pudo sincronizar tras entrar:", error),
     );
@@ -215,12 +284,17 @@ export default function App() {
   if (entrada === "inicio0") {
     return <Inicio0Screen onIniciarSesion={iniciarSesion} />;
   }
+  if (entrada === "transicion") {
+    return <TransicionRegistroScreen onFinish={terminarTransicion} />;
+  }
   if (entrada === "animacion") {
     return <AnimacionInicioScreen onFinish={terminarAnimacion} />;
   }
 
+  let pantalla: ReactNode = null;
+
   if (screen === "home") {
-    return (
+    pantalla = (
       <HomeScreen
         active={tab}
         onTabChange={handleTab}
@@ -242,10 +316,8 @@ export default function App() {
         }}
       />
     );
-  }
-
-  if (screen === "mapa") {
-    return (
+  } else if (screen === "mapa") {
+    pantalla = (
       <MapaScreen
         active={tab}
         onTabChange={handleTab}
@@ -262,10 +334,8 @@ export default function App() {
         }}
       />
     );
-  }
-
-  if (screen === "amigos") {
-    return (
+  } else if (screen === "amigos") {
+    pantalla = (
       <AmigosScreen
         activo={tab}
         onTabChange={handleTab}
@@ -287,10 +357,8 @@ export default function App() {
         }}
       />
     );
-  }
-
-  if (screen === "perfil") {
-    return (
+  } else if (screen === "perfil") {
+    pantalla = (
       <PerfilScreen
         activo={tab}
         onTabChange={handleTab}
@@ -307,10 +375,8 @@ export default function App() {
         version={versionPerfil}
       />
     );
-  }
-
-  if (screen === "ajustes") {
-    return (
+  } else if (screen === "ajustes") {
+    pantalla = (
       <AjustesScreen
         onBack={() => {
           setAjustesEnTomas(false);
@@ -329,10 +395,8 @@ export default function App() {
         onCerrarSesion={cerrarSesionDeApp}
       />
     );
-  }
-
-  if (screen === "detalle" && tomaDetalle) {
-    return (
+  } else if (screen === "detalle" && tomaDetalle) {
+    pantalla = (
       <DetalleFotoScreen
         toma={tomaDetalle}
         activo={tab}
@@ -342,10 +406,8 @@ export default function App() {
         compartida={detalleCompartida}
       />
     );
-  }
-
-  if (screen === "camara") {
-    return (
+  } else if (screen === "camara") {
+    pantalla = (
       <CameraScreen
         onBack={goHome}
         onOk={(foto, extra) => {
@@ -356,10 +418,8 @@ export default function App() {
         }}
       />
     );
-  }
-
-  if (screen === "reflexion") {
-    return (
+  } else if (screen === "reflexion") {
+    pantalla = (
       <ReflectionScreen
         photo={photo ?? ""}
         active={tab}
@@ -387,48 +447,54 @@ export default function App() {
     );
   }
 
-  return (
-    <main className={styles.screen}>
-      <header className={styles.header}>
-        <span className={styles.sun} aria-hidden="true" />
-        <h1 className="text-titulo-grande text-beige">CENIT</h1>
-        <p className="text-cuerpo-light">Fase 2 · tokens y componentes</p>
-      </header>
+  /* Solo se usa si queda una pantalla sin desarrollar; nunca debe sobrescribir
+   * la pantalla real elegida en las ramas anteriores. */
+  else {
+    pantalla = (
+      <main className={styles.screen}>
+        <header className={styles.header}>
+          <span className={styles.sun} aria-hidden="true" />
+          <h1 className="text-titulo-grande text-beige">CENIT</h1>
+          <p className="text-cuerpo-light">Fase 2 · tokens y componentes</p>
+        </header>
 
-      <section className={styles.palette} aria-label="Paleta de colores">
-        {[
-          ["Burdeos oscuro", "var(--color-burdeos-oscuro)"],
-          ["Destacado", "var(--color-destacado-oscuro)"],
-          ["Beige", "var(--color-beige)"],
-          ["Azul claro", "var(--color-azul-claro)"],
-          ["Azul fondo", "var(--color-azul-fondo)"],
-          ["Azul 3", "var(--color-azul-3)"],
-          ["Azul 2", "var(--color-azul-2)"],
-        ].map(([name, value]) => (
-          <div className={styles.swatch} key={name}>
-            <span className={styles.chip} style={{ background: value }} />
-            <span className={styles.swatchName}>{name}</span>
-          </div>
-        ))}
-      </section>
+        <section className={styles.palette} aria-label="Paleta de colores">
+          {[
+            ["Burdeos oscuro", "var(--color-burdeos-oscuro)"],
+            ["Destacado", "var(--color-destacado-oscuro)"],
+            ["Beige", "var(--color-beige)"],
+            ["Azul claro", "var(--color-azul-claro)"],
+            ["Azul fondo", "var(--color-azul-fondo)"],
+            ["Azul 3", "var(--color-azul-3)"],
+            ["Azul 2", "var(--color-azul-2)"],
+          ].map(([name, value]) => (
+            <div className={styles.swatch} key={name}>
+              <span className={styles.chip} style={{ background: value }} />
+              <span className={styles.swatchName}>{name}</span>
+            </div>
+          ))}
+        </section>
 
-      <section className={styles.type}>
-        <p className="text-titulo-seccion">Lora SemiBold 24</p>
-        <p className="text-caption">Inter Semi Bold 20</p>
-        <p className="text-cuerpo">Inter Regular 14 · cuerpo</p>
-        <p className="text-cuerpo-light">Inter Light 14 · secundario</p>
-      </section>
+        <section className={styles.type}>
+          <p className="text-titulo-seccion">Lora SemiBold 24</p>
+          <p className="text-caption">Inter Semi Bold 20</p>
+          <p className="text-cuerpo">Inter Regular 14 · cuerpo</p>
+          <p className="text-cuerpo-light">Inter Light 14 · secundario</p>
+        </section>
 
-      <section className={styles.actions}>
-        <Button variant="secondary">Repetir</Button>
-        <Button variant="primary">Guardar</Button>
-      </section>
+        <section className={styles.actions}>
+          <Button variant="secondary">Repetir</Button>
+          <Button variant="primary">Guardar</Button>
+        </section>
 
-      <ShareRow shared={shared} onChange={setShared} />
+        <ShareRow shared={shared} onChange={setShared} />
 
-      <div className={styles.navWrapper}>
-        <BottomNav active={tab} onChange={handleTab} />
-      </div>
-    </main>
-  );
+        <div className={styles.navWrapper}>
+          <BottomNav active={tab} onChange={handleTab} />
+        </div>
+      </main>
+    );
+  }
+
+  return pantalla;
 }

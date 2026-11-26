@@ -1,6 +1,6 @@
 import { Preferences } from "@capacitor/preferences";
 
-import { entrarConGoogleEnWeb, salirDeWeb, sesionWeb } from "./nube";
+import { entrarConGoogle, salirDeWeb, sesionWeb } from "./nube";
 import { guardarEmail, guardarNombreDesdeCuenta } from "./usuario";
 import { fijarUid } from "./cuenta";
 
@@ -64,14 +64,10 @@ export async function obtenerSesion(): Promise<Sesion | null> {
 }
 
 export async function iniciarSesionConGoogle(): Promise<Sesion> {
-  /* Firebase abre Google dentro de la app y vuelve a ella con la sesión.
-   * No usamos Play Services: en este móvil daba tiempo de espera. */
-  await entrarConGoogleEnWeb();
-
-  /* Cuando hay redirección, esta línea no llega a ejecutarse: la sesión se
-   * recoge al volver, desde obtenerSesion(). Si no hubo redirección, lo
-   * comprobamos aquí para no mostrar una pantalla falsa. */
-  const sesion = await sesionWeb();
+  /* En Android entra con la cuenta del móvil (Google confía en esa ventana).
+   * En la web sigue habiendo redirección y la sesión se recoge al volver. */
+  const nativa = await entrarConGoogle();
+  const sesion = nativa ?? (await sesionWeb());
   if (!sesion) throw new Error("Google no devolvió una cuenta.");
   await recordarSesion(sesion);
   return sesion;

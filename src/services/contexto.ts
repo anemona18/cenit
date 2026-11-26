@@ -68,14 +68,6 @@ export async function obtenerContexto(metadata?: MediaMetadata): Promise<DatosEx
   if (metadata?.resolution) extra.resolucion = metadata.resolution;
   if (metadata?.format) extra.formato = metadata.format;
   if (metadata?.exif) extra.exif = metadata.exif;
-  console.info(
-    "[CENIT] metadatos cámara:",
-    extra.resolucion ?? "desconocida",
-    extra.formato ?? "desconocido",
-    "exif:",
-    Boolean(extra.exif),
-  );
-
   try {
     const actual = await Geolocation.checkPermissions();
     const permiso =
@@ -104,7 +96,6 @@ export async function obtenerContexto(metadata?: MediaMetadata): Promise<DatosEx
       extra.lugar = comoCoordenadas(extra.lat, extra.lon);
     }
 
-    console.info("[CENIT] lugar registrado:", extra.lugar, extra.lat, extra.lon);
   } catch (error) {
     console.warn("[CENIT] ubicación no disponible:", error);
     extra.lugar =

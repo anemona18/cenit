@@ -225,7 +225,11 @@ export function PerfilScreen({
   return (
     <main className={styles.screen}>
       <div ref={contenidoRef} className={styles.contenido}>
-        <section className={styles.cabecera} aria-label="Datos del perfil">
+        <section
+          className={styles.cabecera}
+          aria-label="Datos del perfil"
+          data-guia="perfil-cabecera"
+        >
           <div className={styles.nombreFoto}>
             {avatarUrl ? (
               <img className={styles.avatar} src={avatarUrl} alt="" aria-hidden="true" />

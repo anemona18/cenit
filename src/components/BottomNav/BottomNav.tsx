@@ -251,6 +251,7 @@ export function BottomNav({ active, onChange }: BottomNavProps): ReactNode {
                     } as CSSProperties)
                   : undefined
               }
+              data-guia={`nav-${id}`}
               onClick={() => onChange(id)}
               aria-label={tab.label}
               aria-current={isActive ? "page" : undefined}

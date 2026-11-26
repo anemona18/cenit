@@ -24,7 +24,6 @@ async function leerValorCarpetas(): Promise<string | null> {
   if (!anterior.value) return null;
   await Preferences.set({ key: clave, value: anterior.value });
   await Preferences.set({ key: claveMigracion(CLAVE_CARPETAS), value: "true" });
-  console.info("[CENIT] carpetas anteriores separadas por cuenta");
   return anterior.value;
 }
 
@@ -51,7 +50,6 @@ export async function obtenerCarpetas(): Promise<Carpeta[]> {
 
 async function guardarCarpetas(carpetas: Carpeta[]): Promise<void> {
   await Preferences.set({ key: clavePorCuenta(CLAVE_CARPETAS), value: JSON.stringify(carpetas) });
-  console.info("[CENIT] carpetas guardadas:", carpetas.length);
 }
 
 export async function crearCarpeta(nombre: string, tomas: string[] = []): Promise<Carpeta> {

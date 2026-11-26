@@ -123,7 +123,11 @@ export function ReflectionScreen({
               <Button variant="secondary" onClick={onBack}>
                 Repetir
               </Button>
-              <Button variant="primary" onClick={() => onSave(reflexion, shared)}>
+              <Button
+                variant="primary"
+                data-guia="guardar"
+                onClick={() => onSave(reflexion, shared)}
+              >
                 <img src={tick} alt="" aria-hidden="true" />
                 Guardar
               </Button>

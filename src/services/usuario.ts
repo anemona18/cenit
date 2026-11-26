@@ -123,7 +123,6 @@ export function inicialesDe(nombre: string): string {
 async function guardarUsuario(usuario: Usuario): Promise<void> {
   usuarioEnMemoria = usuario;
   await Preferences.set({ key: clavePorCuenta(CLAVE_USUARIO), value: JSON.stringify(usuario) });
-  console.info("[CENIT] usuario guardado:", nombreCompleto(usuario), Boolean(usuario.avatarArchivo));
 }
 
 /* Guarda nombre, apellidos y sexo, conservando avatar y correo. */

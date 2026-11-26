@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { BottomNav, type TabId } from "../BottomNav/BottomNav";
+import type { FocoMapa } from "../MapaScreen/MapaScreen";
 import {
   aceptarInvitacion,
   actividadEnMisFotos,
@@ -47,7 +48,7 @@ import styles from "./AmigosScreen.module.css";
 type AmigosScreenProps = {
   activo: TabId;
   onTabChange: (tab: TabId) => void;
-  onAbrirLugar: (toma: TomaGuardada) => void;
+  onAbrirLugar: (foco: FocoMapa) => void;
   onAbrirFoto: (toma: TomaCompartida) => void;
   onAbrirTomaPropia: (toma: TomaGuardada) => void;
 };
@@ -324,7 +325,7 @@ export function AmigosScreen({
       lon: toma.lon,
       lugar: toma.lugar ?? undefined,
     };
-    onAbrirLugar(comoToma);
+    onAbrirLugar({ toma: comoToma, fuente: "amigos" });
   };
 
   const nombreCabecera = apodo.trim() || nombreGuardado.trim() || nombreActual() || "—";

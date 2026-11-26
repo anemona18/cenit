@@ -1,13 +1,26 @@
-/* Frames "Onboarding 1-3" de Figma (440 x 956). */
+/* Frames "Onboarding 1-3" de Figma (440 x 956) con movimiento continuo:
+ * los fondos se funden y los círculos recorren el arco sin cambiar de frame. */
 .pantalla {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
   container-type: inline-size;
-  background-color: #fff;
+  background-color: #212151;
+}
+
+.fondo {
+  position: absolute;
+  inset: 0;
   background-size: cover;
   background-position: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms ease-in-out;
+}
+
+.fondoVisible {
+  opacity: 1;
 }
 
 /* Arco grande del fondo: 715 x 1020 con trazo blanco, situado en (-138, 213). */
@@ -23,9 +36,24 @@
   pointer-events: none;
 }
 
-/* Sol decorativo: 87 x 87 con trazo blanco y punto interior de 43 x 43. */
-.solDecorativo {
+/* Órbita: mismo centro y radios que el arco de Figma (49.89cqw, 75.63%). */
+.orbita {
   position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.solDecorativo,
+.resplandor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  transition:
+    left 900ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    top 900ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* Sol: 87 x 87 con trazo blanco y punto interior de 43 x 43. */
+.solDecorativo {
   width: 19.77cqw;
   height: 19.77cqw;
   border: max(1.5px, 0.45cqw) solid var(--color-blanco);
@@ -34,10 +62,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: left 500ms ease-out, top 500ms ease-out;
 }
 
-/* Punto interior del sol: 43 x 43 sobre 87 x 87, blanco sólido. */
 .puntoSol {
   width: 49.43%;
   height: 49.43%;
@@ -45,8 +71,18 @@
   background: var(--color-blanco);
 }
 
+/* Resplandor coral #E07A5F centrado dentro del círculo con borde. */
+.resplandor {
+  width: 43.86cqw;
+  height: 43.86cqw;
+  border-radius: 50%;
+  background: #e07a5f;
+  filter: blur(clamp(45px, 20cqw, 90px));
+}
+
 .saltar {
   position: absolute;
+  z-index: 2;
   right: 3%;
   top: 1.5%;
   min-width: 44px;
@@ -63,12 +99,14 @@
   color: #2d2a32;
 }
 
-/* Las tres tarjetas se deslizan horizontalmente; la activa queda centrada. */
+/* Las tres tarjetas se deslizan; la activa queda centrada y las demás se
+ * desvanecen para que el paso no parezca un cambio de pantalla. */
 .carrusel {
   position: absolute;
   left: 0;
   right: 0;
   top: 42.26%;
+  z-index: 2;
   height: 47.7cqw;
   overflow: hidden;
 }
@@ -83,7 +121,14 @@
   box-sizing: border-box;
   padding: 3.8cqw 2cqw 0;
   text-align: center;
-  transition: left 500ms ease-out;
+  opacity: 0.45;
+  transition:
+    left 900ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 900ms ease-in-out;
+}
+
+.tarjetaActiva {
+  opacity: 1;
 }
 
 /* Fondos y desenfoque de cristal de las cajas de Figma. */
@@ -134,6 +179,7 @@
 /* Tres puntos de 13 px separados 13 px, a la altura del frame 745. */
 .puntos {
   position: absolute;
+  z-index: 2;
   left: 50%;
   top: 78.6%;
   transform: translateX(-50%);
@@ -149,6 +195,7 @@
   border-radius: 50%;
   background: var(--color-blanco);
   opacity: 0.5;
+  transition: opacity 900ms ease-in-out;
 }
 
 .puntoActivo {
@@ -158,6 +205,7 @@
 /* Botón principal: 312 x 61 sobre 440 x 956, píldora. */
 .continuar {
   position: absolute;
+  z-index: 2;
   left: 50%;
   top: 82.53%;
   transform: translateX(-50%);
@@ -178,6 +226,7 @@
 
 .volver {
   position: absolute;
+  z-index: 2;
   left: 50%;
   top: 90.5%;
   transform: translateX(-50%);
@@ -188,4 +237,14 @@
   color: var(--color-blanco);
   font-size: clamp(17px, 4.55cqw, 21px);
   font-weight: var(--fw-regular);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fondo,
+  .solDecorativo,
+  .resplandor,
+  .tarjeta,
+  .punto {
+    transition-duration: 1ms;
+  }
 }

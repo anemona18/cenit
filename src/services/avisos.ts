@@ -212,7 +212,6 @@ export async function sincronizarAvisos(coords?: Coordenadas): Promise<EstadoAvi
 
   const anterior = await ubicacionGuardada();
   if (anterior && distanciaKm(anterior, ubicacion) > 25) {
-    console.info("[CENIT] ubicación cambiada: avisos reprogramados para el sitio nuevo");
   }
 
   let horas;
@@ -264,7 +263,6 @@ export async function sincronizarAvisos(coords?: Coordenadas): Promise<EstadoAvi
     console.warn("[CENIT] no se pudo recordar la ubicación de los avisos:", error);
   }
 
-  console.info("[CENIT] avisos programados:", notificaciones.length);
   return { permiso: true, programados: notificaciones.length, sinUbicacion: false };
 }
 

@@ -44,5 +44,4 @@ export async function guardarNotificaciones(
   preferencias: PreferenciasNotificaciones,
 ): Promise<void> {
   await Preferences.set({ key: CLAVE_NOTIFICACIONES, value: JSON.stringify(preferencias) });
-  console.info("[CENIT] notificaciones guardadas:", preferencias);
 }
