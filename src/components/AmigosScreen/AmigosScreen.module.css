@@ -260,6 +260,16 @@
   cursor: pointer;
 }
 
+.resultado button:disabled {
+  cursor: default;
+}
+
+/* La invitación enviada se distingue sin perder contraste ni el estilo de Figma. */
+.resultado .invitarEnviada {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.24);
+}
+
 /* La cabecera de Figma sustituye a las antiguas pestañas "Feed / hoy". */
 
 .buscar {

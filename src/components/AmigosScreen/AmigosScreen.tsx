@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 import { BottomNav, type TabId } from "../BottomNav/BottomNav";
 import type { FocoMapa } from "../MapaScreen/MapaScreen";
@@ -140,9 +147,15 @@ export function AmigosScreen({
   const [invitaciones, setInvitaciones] = useState<Invitacion[]>([]);
   const [fotos, setFotos] = useState<TomaCompartida[]>([]);
   const [buscado, setBuscado] = useState(false);
+  const [buscando, setBuscando] = useState(false);
   const [termino, setTermino] = useState("");
   const [resultados, setResultados] = useState<Perfil[]>([]);
   const [mensaje, setMensaje] = useState("");
+  const temporizadorBusqueda = useRef<number | null>(null);
+  const idBusqueda = useRef(0);
+  const [estadosInvitacion, setEstadosInvitacion] = useState<
+    Record<string, "enviando" | "enviada" | "duplicada" | "ya-amigos">
+  >({});
   const [comentariosAbiertos, setComentariosAbiertos] = useState<string | null>(null);
   const [comentario, setComentario] = useState("");
   const [actividad, setActividad] = useState<ActividadItem[]>([]);
@@ -245,25 +258,76 @@ export function AmigosScreen({
   };
 
   const buscarTexto = async (texto: string) => {
+    const limpio = texto.trim();
+    const id = ++idBusqueda.current;
     setMensaje("");
+    if (limpio.length < 2) {
+      setBuscado(false);
+      setBuscando(false);
+      setResultados([]);
+      return;
+    }
     setBuscado(true);
-    if (texto.trim().length < 2) return;
+    setBuscando(true);
+    setResultados([]);
     try {
-      setResultados(await buscarPersonas(texto.trim()));
+      const personas = await buscarPersonas(limpio);
+      if (id !== idBusqueda.current) return;
+      setResultados(personas);
     } catch (fallo) {
+      if (id !== idBusqueda.current) return;
       console.error("[CENIT] búsqueda no disponible:", fallo);
       setMensaje("No se ha podido buscar. Inténtalo de nuevo.");
+    } finally {
+      if (id === idBusqueda.current) setBuscando(false);
     }
   };
 
   const buscar = (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+    if (temporizadorBusqueda.current !== null) {
+      window.clearTimeout(temporizadorBusqueda.current);
+      temporizadorBusqueda.current = null;
+    }
     void buscarTexto(termino);
   };
 
+  /* Mientras se escribe, la búsqueda sale sola tras una pausa muy corta. */
+  const alEscribir = (texto: string) => {
+    setTermino(texto);
+    setMensaje("");
+    if (temporizadorBusqueda.current !== null) {
+      window.clearTimeout(temporizadorBusqueda.current);
+      temporizadorBusqueda.current = null;
+    }
+    const limpio = texto.trim();
+    if (limpio.length < 2) {
+      setBuscado(false);
+      setBuscando(false);
+      setResultados([]);
+      return;
+    }
+    setBuscado(true);
+    setBuscando(true);
+    setResultados([]);
+    temporizadorBusqueda.current = window.setTimeout(() => {
+      temporizadorBusqueda.current = null;
+      void buscarTexto(texto);
+    }, 350);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (temporizadorBusqueda.current !== null) window.clearTimeout(temporizadorBusqueda.current);
+    };
+  }, []);
+
   const invitar = async (persona: Perfil) => {
+    setMensaje("");
+    setEstadosInvitacion((estados) => ({ ...estados, [persona.uid]: "enviando" }));
     try {
       const resultado = await invitarPorPerfil(persona);
+      setEstadosInvitacion((estados) => ({ ...estados, [persona.uid]: resultado }));
       setMensaje(
         resultado === "enviada"
           ? `Invitación enviada a ${persona.apodo || persona.nombre}.`
@@ -272,6 +336,11 @@ export function AmigosScreen({
             : "Ya sois amigos.",
       );
     } catch (fallo) {
+      setEstadosInvitacion((estados) => {
+        const siguientes = { ...estados };
+        delete siguientes[persona.uid];
+        return siguientes;
+      });
       setMensaje(fallo instanceof Error ? fallo.message : "No se pudo enviar la invitación.");
     }
   };
@@ -427,12 +496,7 @@ export function AmigosScreen({
             id="buscar-amigos"
             className={styles.buscarInput}
             value={termino}
-            onChange={(evento) => {
-              setTermino(evento.target.value);
-              setMensaje("");
-              setBuscado(false);
-              setResultados([]);
-            }}
+            onChange={(evento) => alEscribir(evento.target.value)}
             placeholder="Busca amigos"
             aria-label="Busca amigos"
             autoComplete="off"
@@ -443,21 +507,45 @@ export function AmigosScreen({
         <section className={styles.feed} aria-label="Feed de amigos">
           {buscado && (
             <div className={styles.resultados} aria-label="Resultados de búsqueda">
-              {resultados.map((persona) => (
-                <div className={styles.resultado} key={persona.uid}>
-                  <span>
-                    <strong>{persona.apodo || persona.nombre}</strong>
-                    {persona.apodo && <small>{persona.nombre}</small>}
-                  </span>
-                  <button type="button" onClick={() => void invitar(persona)}>
-                    Invitar
-                  </button>
-                </div>
-              ))}
-              {resultados.length === 0 && !mensaje && (
+              {resultados.map((persona) => {
+                const estado = estadosInvitacion[persona.uid];
+                const etiqueta =
+                  estado === "enviando"
+                    ? "Enviando…"
+                    : estado === "enviada"
+                      ? "Enviada ✓"
+                      : estado === "duplicada"
+                        ? "Pendiente"
+                        : estado === "ya-amigos"
+                          ? "Amigos"
+                          : "Invitar";
+                return (
+                  <div className={styles.resultado} key={persona.uid}>
+                    <span>
+                      <strong>{persona.apodo || persona.nombre}</strong>
+                      {persona.apodo && <small>{persona.nombre}</small>}
+                    </span>
+                    <button
+                      type="button"
+                      className={estado === "enviada" ? styles.invitarEnviada : undefined}
+                      disabled={estado !== undefined}
+                      onClick={() => void invitar(persona)}
+                      aria-label={`${etiqueta} a ${persona.apodo || persona.nombre}`}
+                    >
+                      {etiqueta}
+                    </button>
+                  </div>
+                );
+              })}
+              {buscando && <p className={styles.vacio}>Buscando…</p>}
+              {!buscando && resultados.length === 0 && !mensaje && (
                 <p className={styles.vacio}>No aparece nadie con ese nombre o apodo.</p>
               )}
-              {mensaje && <p className={styles.mensaje}>{mensaje}</p>}
+              {mensaje && (
+                <p className={styles.mensaje} role="status" aria-live="polite">
+                  {mensaje}
+                </p>
+              )}
             </div>
           )}
 

@@ -29,8 +29,18 @@
   overflow: hidden;
 }
 
-:global(.leaflet-tile-pane) {
-  filter: url(#cenit-burdeos);
+/*
+ * Guía solar: SVG fijo encima de las teselas y debajo de los marcadores.
+ * Se actualiza moviendo sus líneas, sin recrear capas de Leaflet.
+ */
+.guiaSol {
+  position: absolute;
+  inset: 0;
+  z-index: 450;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 /* Atribucion de OpenStreetMap, discreta y legible, lejos del menu. */
@@ -53,57 +63,70 @@
   text-decoration: underline;
 }
 
-/* Estado honesto de la ubicacion; nunca muestra un lugar inventado. */
-.estado {
+/*
+ * Controles bajos: el botón de ubicación va siempre arriba a la derecha y la
+ * barra, cuando está abierta, se coloca debajo. Así el botón queda bien tanto
+ * con barra como sin ella, sin depender de alturas fijas.
+ */
+.controlesInferiores {
   position: absolute;
-  top: 16px;
+  right: 14px;
+  bottom: 122px;
   left: 14px;
-  z-index: 650;
+  z-index: 900;
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.controlesInferiores > * {
+  pointer-events: auto;
+}
+
+/* Botón pequeño de ubicación, como el de Google Maps, de 44 px táctiles. */
+.botonUbicacion {
+  display: flex;
+  width: 44px;
+  height: 44px;
   align-items: center;
-  gap: 8px;
-  max-width: calc(100% - 170px);
-  min-height: 44px;
-  padding: 8px 14px;
+  justify-content: center;
+  padding: 0;
+  border: 0;
   border-radius: 14px;
-  background: rgba(26, 26, 64, 0.78);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.25), rgba(153, 153, 153, 0.25));
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
+  box-shadow:
+    0 2px 8px rgba(20, 10, 25, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22);
   color: #fff;
+  cursor: pointer;
 }
 
-.estadoPunto {
-  width: 8px;
-  height: 8px;
+/* El mapa está centrado en la posición real: icono relleno y cristal más vivo. */
+.botonUbicacionActiva {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.36), rgba(153, 153, 153, 0.36));
+  box-shadow:
+    0 2px 8px rgba(20, 10, 25, 0.2),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+/* Sin permiso o sin conexión: icono tachado, pero se puede reintentar. */
+.botonUbicacionSin {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.18), rgba(153, 153, 153, 0.18));
+}
+
+.iconoUbicacion {
+  width: 24px;
+  height: 24px;
   flex: none;
-  border-radius: 50%;
-  background: var(--color-beige);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16);
-}
-
-.estadoSinPunto {
-  background: var(--color-gris-claro);
-  box-shadow: none;
-}
-
-.estadoTexto {
-  font: 600 14px/1.3 var(--font-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.estadoTotal {
-  flex: none;
-  padding-left: 8px;
-  border-left: 1px solid rgba(255, 255, 255, 0.28);
-  font: 400 12px/1.3 var(--font-body);
-  color: rgba(255, 255, 255, 0.88);
 }
 
 /* Marcador de foto. SVG y medidas copiados de "etiqueta mapa amigos". */
 :global(.marcador-cenit) {
+  z-index: 2;
   border: 0;
   background: transparent;
 }
@@ -137,38 +160,66 @@
   object-fit: cover;
 }
 
-/* Pestaña centrada arriba para elegir mis fotos o las de mis amigos. */
+/*
+ * Toggle "Mis fotos / Amigos" del UI kit de Figma: 202x50, cristal degradado
+ * y pastilla azul oscuro. Se mantiene pulsable con 46 px de alto.
+ */
 .pestanas {
   position: absolute;
   top: 70px;
   left: 50%;
   z-index: 650;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 202px;
+  height: 50px;
+  padding: 2px;
   transform: translateX(-50%);
-  padding: 3px;
   border-radius: 12px;
-  background: rgba(26, 26, 64, 0.78);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.25), rgba(153, 153, 153, 0.25));
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
+  box-shadow:
+    0 2px 8px rgba(20, 10, 25, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.pastilla {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 16px;
+  background: #212151;
+  box-shadow: 0 1px 4px rgba(20, 10, 25, 0.28);
+  transition: left 0.22s ease;
+  pointer-events: none;
+}
+
+.pastillaDerecha {
+  left: 50%;
 }
 
 .pestana {
-  min-width: 96px;
-  min-height: 44px;
-  padding: 0 12px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 16px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.86);
+  color: #fff;
   font: 500 14px/1 var(--font-body);
   cursor: pointer;
 }
 
-.pestanaActiva {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-  font-weight: 600;
+.pestana:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
 }
 
 /*
@@ -378,3 +429,160 @@
 .navWrapper > * {
   pointer-events: auto;
 }
+
+/*
+ * Botón redondo de 44 px para abrir o cerrar la visión Sol. Va arriba a la
+ * izquierda, donde antes estaba la dirección: las pestañas quedan centradas y
+ * la ubicación abajo a la derecha. Sólo icono, con etiqueta accesible.
+ */
+.botonSol {
+  position: absolute;
+  top: 16px;
+  left: 14px;
+  z-index: 900;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.25), rgba(153, 153, 153, 0.25));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 2px 8px rgba(20, 10, 25, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  color: #fff;
+  cursor: pointer;
+}
+
+/* Guía encendida: el icono pasa a relleno y el cristal se aclara un poco. */
+.botonSolActivo {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.36), rgba(153, 153, 153, 0.36));
+  box-shadow:
+    0 2px 8px rgba(20, 10, 25, 0.2),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.iconoSol {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+/* Pista con el amanecer a la izquierda y el atardecer a la derecha. */
+.barraPista {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.barraPista > svg {
+  flex: none;
+}
+
+/* Barra de luz de hoy: de la hora del amanecer a la del atardecer. */
+.barraTiempo {
+  align-self: stretch;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px 4px;
+  border-radius: 16px;
+  background: rgba(26, 26, 64, 0.84);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17);
+  color: #fff;
+}
+
+.barraFila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.barraHora {
+  color: #fff;
+  font: 600 16px/1.2 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.botonAhora {
+  min-width: 66px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+  color: #fff;
+  font: 600 13px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.botonAhora:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.horaSlider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.barraPista .horaSlider {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+/* WebView de Android usa el motor Chromium. */
+.horaSlider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.2));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.horaSlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border: 2px solid var(--color-burdeos-oscuro);
+  border-radius: 50%;
+  background: #fff27a;
+  box-shadow: 0 2px 6px rgba(10, 6, 20, 0.5);
+}
+
+.horaSlider::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.horaSlider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-burdeos-oscuro);
+  border-radius: 50%;
+  background: #fff27a;
+}
+
+.horaSlider:focus-visible {
+  outline: 2px solid var(--color-beige);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+

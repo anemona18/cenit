@@ -79,6 +79,16 @@ function distanciaTexto(km: number): string {
   return km < 1 ? `${Math.max(1, Math.round(km * 1000))} m` : `${km.toFixed(1)} km`;
 }
 
+/* Minutos desde medianoche de una hora real "HH:mm"; null si no hay dato. */
+function minutosDeHora(hora: string | undefined): number | null {
+  const partes = /^(\d{1,2}):(\d{2})$/.exec(hora?.trim() ?? "");
+  if (!partes) return null;
+  const horas = Number(partes[1]);
+  const minutos = Number(partes[2]);
+  if (horas > 23 || minutos > 59) return null;
+  return horas * 60 + minutos;
+}
+
 /* Día real devuelto por Open-Meteo: "Hoy" para el primero, después Lun, Mar... */
 function nombreDia(fechaIso: string, indice: number): string {
   if (!fechaIso) return indice === 0 ? "Hoy" : "—";
@@ -285,6 +295,23 @@ export function HomeScreen({
   const calidad = periodo === "manana" ? tiempo?.manana : tiempo?.tarde;
   const momentoCalidad = periodo === "manana" ? "amanecer" : "atardecer";
   const diasProximos = tiempo?.proximosDias ?? diasSinDatos();
+
+  /* La pestaña sigue al sol con las horas reales: "Tarde" entre amanecer y
+   * atardecer; "Mañana" desde el atardecer hasta el siguiente amanecer. */
+  const minutoActual = ahora.getHours() * 60 + ahora.getMinutes();
+  const amanecerMinutos = minutosDeHora(tiempo?.amanecer);
+  const atardecerMinutos = minutosDeHora(tiempo?.atardecer);
+  const periodoAutomatico: "manana" | "tarde" =
+    amanecerMinutos !== null &&
+    atardecerMinutos !== null &&
+    minutoActual >= amanecerMinutos &&
+    minutoActual < atardecerMinutos
+      ? "tarde"
+      : "manana";
+
+  useEffect(() => {
+    setPeriodo(periodoAutomatico);
+  }, [periodoAutomatico]);
 
   /* Pedimos la ubicacion y con ella consultamos el tiempo real de Open-Meteo. */
   useEffect(() => {
