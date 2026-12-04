@@ -5,6 +5,7 @@ import { BottomNav, type TabId } from "../BottomNav/BottomNav";
 import { Toggle } from "../Toggle/Toggle";
 import { diasSinDatos, obtenerTiempo, type TiempoActual } from "../../services/tiempo";
 import { lugarDe, type Lugar } from "../../services/contexto";
+import { permisoUbicacion } from "../../services/ubicacion";
 import { obtenerUsuario, usuarioEnCache } from "../../services/usuario";
 import {
   apodoEnCache,
@@ -319,12 +320,7 @@ export function HomeScreen({
     let conCoordenadas = false;
     void (async () => {
       try {
-        const actual = await Geolocation.checkPermissions();
-        const permiso =
-          actual.location === "granted"
-            ? actual
-            : await Geolocation.requestPermissions({ permissions: ["location"] });
-        if (permiso.location !== "granted") {
+        if (!(await permisoUbicacion())) {
           if (vivo) {
             setLugar({ nombre: "Sin ubicación", ciudad: "" });
             setEstadoUbicacion("sin");

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { App as AppNative } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { Preferences } from "@capacitor/preferences";
 
@@ -40,6 +41,12 @@ type Entrada =
   | "transicion"
   | "animacion"
   | "lista";
+
+/* En el móvil, el gesto «atrás» puede cerrar CENIT. En el navegador esa salida
+ * no existe: cerrar la pestaña lo decide siempre la persona. */
+function salirDeLaApp(): void {
+  if (Capacitor.isNativePlatform()) void AppNative.exitApp();
+}
 
 type Screen =
   | "home"
@@ -163,7 +170,7 @@ export default function App() {
         /* Durante la animación y la transición de registro no hacemos nada;
          * en Inicio 0 sí sale de la app. */
         if (entrada !== "animacion" && entrada !== "transicion") {
-          void AppNative.exitApp();
+          salirDeLaApp();
         }
         return;
       }
@@ -197,7 +204,7 @@ export default function App() {
         return;
       }
       /* Ya estamos en una pestaña principal: el móvil sale de la app. */
-      void AppNative.exitApp();
+      salirDeLaApp();
     };
   });
 

@@ -1,7 +1,9 @@
 import type { MediaMetadata } from "@capacitor/camera";
+import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 
 import type { DatosExtraToma } from "./guardado";
+import { permisoUbicacion } from "./ubicacion";
 
 const SIN_UBICACION = "Sin ubicación";
 
@@ -242,6 +244,30 @@ function coordenadasExif(metadata?: MediaMetadata): { lat: number; lon: number }
   return { lat, lon };
 }
 
+/* En el navegador la cámara no entrega el EXIF dentro de metadata: se lee
+ * directamente del archivo de la foto elegida. En el móvil no hace falta
+ * porque Android e iOS ya lo mandan en metadata. */
+async function coordenadasDeImagen(fuente?: string): Promise<{ lat: number; lon: number } | null> {
+  if (!fuente || Capacitor.isNativePlatform()) return null;
+
+  try {
+    const { gps } = await import("exifr");
+    const datos = await gps(fuente);
+    if (!datos) return null;
+
+    const lat = Number(datos.latitude);
+    const lon = Number(datos.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    if (lat === 0 && lon === 0) return null;
+
+    return { lat, lon };
+  } catch (error) {
+    console.warn("[CENIT] la foto no trae GPS legible:", error);
+    return null;
+  }
+}
+
 /* Datos técnicos que no dependen de cómo se eligió la foto. */
 function datosTecnicos(metadata?: MediaMetadata): DatosExtraToma {
   const extra: DatosExtraToma = {};
@@ -251,16 +277,19 @@ function datosTecnicos(metadata?: MediaMetadata): DatosExtraToma {
   return extra;
 }
 
-/* Recoge datos técnicos de la cámara y el lugar donde se hizo la foto. */
+/* Recoge datos técnicos de la cámara y el lugar donde se hizo la foto.
+ * "fuente" es la imagen elegida (webPath) y sólo se usa en el navegador para
+ * leer su GPS, porque allí la cámara no entrega el EXIF en metadata. */
 export async function obtenerContexto(
   metadata?: MediaMetadata,
   origen: OrigenUbicacion = "actual",
+  fuente?: string,
 ): Promise<DatosExtraToma> {
   const extra = datosTecnicos(metadata);
 
   /* Foto de la galería: sólo usamos la ubicación que traiga la propia foto. */
   if (origen === "foto") {
-    const coordenadas = coordenadasExif(metadata);
+    const coordenadas = coordenadasExif(metadata) ?? (await coordenadasDeImagen(fuente));
     if (!coordenadas) {
       extra.lugar = SIN_UBICACION;
       return extra;
@@ -273,13 +302,7 @@ export async function obtenerContexto(
   }
 
   try {
-    const actual = await Geolocation.checkPermissions();
-    const permiso =
-      actual.location === "granted"
-        ? actual
-        : await Geolocation.requestPermissions({ permissions: ["location"] });
-
-    if (permiso.location !== "granted") {
+    if (!(await permisoUbicacion())) {
       extra.lugar = SIN_UBICACION;
       return extra;
     }

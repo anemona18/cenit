@@ -7,6 +7,7 @@ import { Preferences } from "@capacitor/preferences";
 
 import { obtenerNotificaciones, type PreferenciasNotificaciones } from "./notificaciones";
 import { horasSolProximosDias } from "./tiempo";
+import { permisoUbicacion } from "./ubicacion";
 
 export type Coordenadas = { lat: number; lon: number };
 
@@ -166,12 +167,7 @@ async function ubicacionGuardada(): Promise<Coordenadas | null> {
 async function ubicacionActual(coords?: Coordenadas): Promise<Coordenadas | null> {
   if (coords) return coords;
   try {
-    const actual = await Geolocation.checkPermissions();
-    const permiso =
-      actual.location === "granted"
-        ? actual
-        : await Geolocation.requestPermissions({ permissions: ["location"] });
-    if (permiso.location !== "granted") return null;
+    if (!(await permisoUbicacion())) return null;
 
     const posicion = await Geolocation.getCurrentPosition({
       enableHighAccuracy: false,

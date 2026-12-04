@@ -7,6 +7,7 @@ import "leaflet/dist/leaflet.css";
 import { BottomNav, type TabId } from "../BottomNav/BottomNav";
 import { obtenerGuiaSol } from "../../services/sol";
 import { obtenerTomas, urlDeToma, type TomaGuardada } from "../../services/guardado";
+import { permisoUbicacion } from "../../services/ubicacion";
 import {
   avatarEnCache,
   inicialesDe,
@@ -1015,13 +1016,7 @@ export function MapaScreen({
     let vivo = true;
     void (async () => {
       try {
-        const actual = await Geolocation.checkPermissions();
-        const permiso =
-          actual.location === "granted"
-            ? actual
-            : await Geolocation.requestPermissions({ permissions: ["location"] });
-
-        if (permiso.location !== "granted") {
+        if (!(await permisoUbicacion())) {
           if (vivo) setEstadoUbicacion("sin");
           return;
         }
@@ -1094,12 +1089,7 @@ export function MapaScreen({
     ubicacionEnCurso.current = true;
     setEstadoUbicacion("buscando");
     try {
-      const actualPermiso = await Geolocation.checkPermissions();
-      const permiso =
-        actualPermiso.location === "granted"
-          ? actualPermiso
-          : await Geolocation.requestPermissions({ permissions: ["location"] });
-      if (permiso.location !== "granted") {
+      if (!(await permisoUbicacion())) {
         setEstadoUbicacion("sin");
         return;
       }

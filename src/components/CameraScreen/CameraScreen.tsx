@@ -119,13 +119,13 @@ export function CameraScreen({ onBack, onOk }: CameraScreenProps): ReactNode {
         terminar();
         return;
       }
-      /* La ubicación sale del GPS de la propia foto; si no trae, queda sin ubicación. */
-      const extra = await obtenerContexto(foto.metadata, "foto");
       const fuente = fuenteDe(foto);
       if (!fuente) {
         terminar();
         return;
       }
+      /* La ubicación sale del GPS de la propia foto; si no trae, queda sin ubicación. */
+      const extra = await obtenerContexto(foto.metadata, "foto", fuente);
       onOk(fuente, extra);
     } catch {
       /* Cancelar la galería tampoco es un error. */
