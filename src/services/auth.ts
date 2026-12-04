@@ -65,7 +65,7 @@ export async function obtenerSesion(): Promise<Sesion | null> {
 
 export async function iniciarSesionConGoogle(): Promise<Sesion> {
   /* En Android entra con la cuenta del móvil (Google confía en esa ventana).
-   * En la web sigue habiendo redirección y la sesión se recoge al volver. */
+   * En la web se abre la ventana de Google y la sesión vuelve al momento. */
   const nativa = await entrarConGoogle();
   const sesion = nativa ?? (await sesionWeb());
   if (!sesion) throw new Error("Google no devolvió una cuenta.");

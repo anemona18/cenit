@@ -77,7 +77,10 @@ export default function App() {
   const volverRef = useRef<() => void>(() => {});
 
   /* Primera vez: logo -> onboarding -> Inicio 0. Sin sesión real de Firebase,
-   * Inicio 0 aparece en cada apertura; con sesión, se salta a la animación. */
+   * Inicio 0 aparece en cada apertura; con sesión, se salta a la animación.
+   * Aunque no haya sesión recordada hay que preguntar a Firebase igualmente:
+   * al volver de Google en la web la sesión llega en ese momento, y si no se
+   * recoge, la pantalla vuelve a pedir acceso una y otra vez. */
   useEffect(() => {
     let activo = true;
     void (async () => {
@@ -91,16 +94,10 @@ export default function App() {
           setEntrada("logo");
           return;
         }
-        if (!recordada.iniciada) {
-          setEntrada("inicio0");
-          return;
-        }
 
-        /* La sesión guardada ya dice de quién son los datos del móvil: la
-         * animación aparece al instante y Firebase se comprueba después.
-         * Si es la primera apertura tras la actualización, aún no tenemos el
-         * uid guardado y esperamos un momento solo esa vez. */
-        if (recordada.uid) setEntrada("animacion");
+        /* Con la sesión guardada ya sabemos de quién son los datos del móvil:
+         * la animación aparece al instante y Firebase se comprueba después. */
+        if (recordada.iniciada && recordada.uid) setEntrada("animacion");
         void obtenerSesion()
           .then((sesion) => {
             if (!activo) return;
@@ -108,7 +105,7 @@ export default function App() {
               setEntrada("inicio0");
               return;
             }
-            if (!recordada.uid) setEntrada("animacion");
+            if (!recordada.iniciada || !recordada.uid) setEntrada("animacion");
             void sincronizarConNube().catch((error) =>
               console.warn("[CENIT] no se pudo sincronizar al entrar:", error),
             );

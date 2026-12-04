@@ -12,6 +12,7 @@ import {
   initializeAuth,
   onAuthStateChanged,
   signInWithCredential,
+  signInWithPopup,
   signInWithRedirect,
   signOut as signOutWeb,
   type Auth,
@@ -103,14 +104,28 @@ function esperarEstadoInicial(a: Auth): Promise<User | null> {
 /*
  * En el móvil usamos el acceso de Google del propio sistema. Google bloquea el
  * inicio de sesión dentro de la WebView en algunos dispositivos y se queda
- * cargando sin volver. En el navegador seguimos con la redirección web.
- * Devuelve la sesión cuando entra de forma nativa; en la web vuelve a recogerse
- * con getRedirectResult() al arrancar.
+ * cargando sin volver.
+ * En el navegador se abre la ventana de Google: en Safari/iPad la redirección
+ * pierde la sesión al volver (bloqueo de almacenamiento de terceros), mientras
+ * que la ventana se queda en la misma pestaña y sí la conserva. Si el navegador
+ * bloquea la ventana, se usa la redirección como respaldo.
  */
 export async function entrarConGoogle(): Promise<SesionWeb | null> {
   if (!Capacitor.isNativePlatform()) {
-    await signInWithRedirect(auth(), new GoogleAuthProvider());
-    return null;
+    const proveedor = new GoogleAuthProvider();
+    try {
+      const resultado = await signInWithPopup(auth(), proveedor);
+      return aSesionWeb(resultado.user);
+    } catch (error) {
+      const codigo = (error as { code?: string } | null)?.code ?? "";
+      const sinVentana =
+        codigo === "auth/popup-blocked" ||
+        codigo === "auth/operation-not-supported-in-this-environment";
+      if (!sinVentana) throw error;
+
+      await signInWithRedirect(auth(), proveedor);
+      return null;
+    }
   }
 
   const resultado = await FirebaseAuthentication.signInWithGoogle();
