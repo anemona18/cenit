@@ -218,15 +218,26 @@
   margin: 0 auto;
 }
 
-.semana {
-  display: flex;
+/* La cabecera y la rejilla usan la misma cuadrícula para que cada día
+ * caiga justo debajo de su letra, en columnas rectas. */
+.semana,
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 44px));
   justify-content: center;
-  gap: 6px;
-  padding: 8px 0 0;
+  column-gap: 6px;
+  padding-inline: 8px;
+}
+
+.semana {
+  padding-top: 8px;
 }
 
 .semana span {
-  width: 44px;
+  display: grid;
+  width: 100%;
+  min-height: 20px;
+  place-items: center;
   color: var(--color-beige);
   font: var(--fw-medium) 12px / 12px var(--font-body);
   letter-spacing: 0.36px;
@@ -235,24 +246,25 @@
 }
 
 .rejilla {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px 6px;
-  padding: 4px 0 8px;
+  row-gap: 10px;
+  padding-top: 4px;
+  padding-bottom: 8px;
 }
 
 .celda {
   display: grid;
-  width: 44px;
+  width: 100%;
+  max-width: 44px;
   height: 44px;
   place-items: center;
+  justify-self: center;
   padding: 0;
   border: 0;
   border-radius: 10px;
   color: var(--color-blanco);
   font: var(--fw-medium) 18px / 22px var(--font-body);
   text-align: center;
+  box-sizing: border-box;
 }
 
 .diaNormal {

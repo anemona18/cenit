@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BottomNav, type TabId } from "../BottomNav/BottomNav";
+import { IconoEditar } from "../IconoEditar/IconoEditar";
 import type { FocoMapa } from "../MapaScreen/MapaScreen";
 import { ShareRow } from "../ShareRow/ShareRow";
 import {
@@ -14,11 +15,11 @@ import {
   quitarFotoCompartida,
   type TomaCompartida,
 } from "../../services/amigos";
+import { buscarLugares, type ResultadoLugar } from "../../services/contexto";
 import { nombreActual, uidActual } from "../../services/nube";
 import {
   actualizarCompartir,
   actualizarDatosToma,
-  actualizarLugar,
   actualizarReflexion,
   borrarToma,
   urlDeToma,
@@ -166,7 +167,11 @@ export function DetalleFotoScreen({
   const [guardadaCompartida, setGuardadaCompartida] = useState(false);
   const [url, setUrl] = useState("");
   const [editando, setEditando] = useState(false);
-  const [lugar, setLugar] = useState(toma.lugar?.trim() || "Sin ubicación");
+  const [consultaLugar, setConsultaLugar] = useState("");
+  const [resultadosLugar, setResultadosLugar] = useState<ResultadoLugar[]>([]);
+  const [buscandoLugar, setBuscandoLugar] = useState(false);
+  const [lugarElegido, setLugarElegido] = useState<ResultadoLugar | null>(null);
+  const [errorLugar, setErrorLugar] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [esHorizontal, setEsHorizontal] = useState(false);
   const [editandoReflexion, setEditandoReflexion] = useState(false);
@@ -187,6 +192,8 @@ export function DetalleFotoScreen({
     () => Boolean(compartida) || (usuarioEnCache() !== null && avatarEnCache() !== undefined),
   );
   const reflexionRef = useRef<HTMLTextAreaElement | null>(null);
+  const pantallaRef = useRef<HTMLElement | null>(null);
+  const comentariosRef = useRef<HTMLElement | null>(null);
 
   /* El cuadro de edición crece con el texto, sin barra interna. */
   useEffect(() => {
@@ -199,13 +206,58 @@ export function DetalleFotoScreen({
   useEffect(() => {
     setCompartidaActual(compartida);
     setTomaActual(toma);
-    setLugar(toma.lugar?.trim() || "Sin ubicación");
+    setConsultaLugar("");
+    setResultadosLugar([]);
+    setBuscandoLugar(false);
+    setLugarElegido(null);
+    setErrorLugar("");
     setReflexionTexto(toma.reflexion || "");
     setEditando(false);
     setEditandoReflexion(false);
     setEsHorizontal(false);
     setConfirmandoBorrar(false);
   }, [toma, compartida]);
+
+  /* Busca lugares reales mientras se escribe, con una pequeña espera para
+   * no pedir a OpenStreetMap en cada tecla. */
+  useEffect(() => {
+    if (!editando) return;
+    const texto = consultaLugar.trim();
+    if (texto.length < 2 || lugarElegido) {
+      setResultadosLugar([]);
+      setBuscandoLugar(false);
+      setErrorLugar("");
+      return;
+    }
+
+    let vivo = true;
+    setBuscandoLugar(true);
+    setErrorLugar("");
+    const temporizador = window.setTimeout(() => {
+      void buscarLugares(texto)
+        .then((resultados) => {
+          if (!vivo) return;
+          setResultadosLugar(resultados);
+          if (resultados.length === 0) {
+            setErrorLugar("No se encontró ese lugar. Prueba con otro nombre.");
+          }
+        })
+        .catch((error) => {
+          if (!vivo) return;
+          console.error("[CENIT] no se pudo buscar el lugar:", error);
+          setResultadosLugar([]);
+          setErrorLugar("No se pudo buscar. Revisa tu conexión e inténtalo de nuevo.");
+        })
+        .finally(() => {
+          if (vivo) setBuscandoLugar(false);
+        });
+    }, 350);
+
+    return () => {
+      vivo = false;
+      window.clearTimeout(temporizador);
+    };
+  }, [consultaLugar, editando, lugarElegido]);
 
   useEffect(() => {
     if (compartida) return;
@@ -308,15 +360,60 @@ export function DetalleFotoScreen({
     onAbrirMapa({ toma: tomaActual, fuente: compartidaActual ? "amigos" : "mias" });
   };
 
+  /* Lleva la pantalla hasta los comentarios de verdad, dentro del mismo
+   * contenedor que se desplaza (la sección está al final del detalle). */
+  const irAComentarios = () => {
+    const pantalla = pantallaRef.current;
+    const comentarios = comentariosRef.current;
+    if (!pantalla || !comentarios) return;
+    const destino =
+      comentarios.getBoundingClientRect().top -
+      pantalla.getBoundingClientRect().top +
+      pantalla.scrollTop -
+      12;
+    pantalla.scrollTo({ top: Math.max(0, destino), behavior: "smooth" });
+  };
+
+  const abrirEditorLugar = () => {
+    setConsultaLugar("");
+    setResultadosLugar([]);
+    setBuscandoLugar(false);
+    setLugarElegido(null);
+    setErrorLugar("");
+    setEditando(true);
+  };
+
+  const cerrarEditorLugar = () => {
+    setEditando(false);
+    setResultadosLugar([]);
+    setBuscandoLugar(false);
+    setLugarElegido(null);
+    setErrorLugar("");
+  };
+
+  const elegirLugar = (resultado: ResultadoLugar) => {
+    setLugarElegido(resultado);
+    setConsultaLugar(resultado.nombre);
+    setResultadosLugar([]);
+    setErrorLugar("");
+  };
+
+  /* Sólo se guarda un lugar real elegido de la lista, con sus coordenadas,
+   * para que la foto aparezca en el mapa en el sitio correcto. */
   const guardarLugar = async () => {
+    if (!lugarElegido || guardando) return;
     setGuardando(true);
     try {
-      const actualizada = await actualizarLugar(tomaActual.id, lugar);
+      const actualizada = await actualizarDatosToma(tomaActual.id, {
+        lugar: lugarElegido.nombre,
+        lat: lugarElegido.lat,
+        lon: lugarElegido.lon,
+      });
       if (actualizada) {
         setTomaActual(actualizada);
         onLugarActualizado();
       }
-      setEditando(false);
+      cerrarEditorLugar();
     } catch (error) {
       console.error("[CENIT] no se pudo guardar el lugar:", error);
     } finally {
@@ -491,7 +588,7 @@ export function DetalleFotoScreen({
   };
 
   return (
-    <main className={styles.screen}>
+    <main ref={pantallaRef} className={styles.screen}>
       <div className={`${styles.fotoMarco} ${esHorizontal ? styles.fotoMarcoHorizontal : ""}`}>
         {url ? (
           <img
@@ -533,19 +630,45 @@ export function DetalleFotoScreen({
             void guardarLugar();
           }}
         >
-          <label htmlFor="lugar-toma">Lugar donde se tomó la foto</label>
-          <div className={styles.editorFila}>
-            <input
-              id="lugar-toma"
-              value={lugar}
-              onChange={(evento) => setLugar(evento.target.value)}
-              placeholder="Escribe un lugar"
-              autoFocus
-            />
-            <button type="submit" disabled={guardando}>
+          <label htmlFor="lugar-toma">Buscar el lugar donde se tomó la foto</label>
+          <input
+            id="lugar-toma"
+            value={consultaLugar}
+            onChange={(evento) => {
+              setConsultaLugar(evento.target.value);
+              setLugarElegido(null);
+              setErrorLugar("");
+            }}
+            placeholder="Escribe un lugar, por ejemplo «Plaza Mayor, Madrid»"
+            autoComplete="off"
+            autoFocus
+          />
+          <div className={styles.estadoLugar} aria-live="polite">
+            {buscandoLugar && "Buscando lugares…"}
+            {!buscandoLugar && errorLugar}
+            {!buscandoLugar && !errorLugar && lugarElegido && (
+              <>
+                Se colocará en <strong>{lugarElegido.nombre}</strong>
+              </>
+            )}
+          </div>
+          {resultadosLugar.length > 0 && (
+            <ul className={styles.resultadosLugar}>
+              {resultadosLugar.map((resultado, indice) => (
+                <li key={`${resultado.lat}-${resultado.lon}-${indice}`}>
+                  <button type="button" onClick={() => elegirLugar(resultado)}>
+                    <strong>{resultado.nombre}</strong>
+                    {resultado.detalle && <span>{resultado.detalle}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className={styles.editorBotones}>
+            <button type="submit" disabled={!lugarElegido || guardando}>
               Guardar
             </button>
-            <button type="button" className={styles.cancelar} onClick={() => setEditando(false)}>
+            <button type="button" className={styles.cancelar} onClick={cerrarEditorLugar}>
               Cancelar
             </button>
           </div>
@@ -589,7 +712,7 @@ export function DetalleFotoScreen({
                 <>
                   <button
                     type="button"
-                    className={styles.perfilBoton}
+                    className={styles.avatarPerfilBoton}
                     onClick={onAbrirPerfil}
                     aria-label="Abrir mi perfil"
                   >
@@ -602,28 +725,35 @@ export function DetalleFotoScreen({
                     ) : (
                       <span className={styles.iniciales}>{iniciales}</span>
                     )}
-                    <span className={styles.nombreBloque}>
-                      <strong>{datosListos ? nombreUsuario : ""}</strong>
-                    </span>
                   </button>
-                  <div className={styles.lugarPerfil}>
+                  <div className={styles.nombreColumna}>
                     <button
                       type="button"
-                      className={styles.lugarPerfilBoton}
-                      onClick={abrirMapa}
-                      aria-label="Ver la dirección en el mapa"
+                      className={styles.nombrePerfilBoton}
+                      onClick={onAbrirPerfil}
+                      aria-label="Abrir mi perfil"
                     >
-                      <IconoUbicacion />
-                      <span>{tomaActual.lugar?.trim() || "Sin ubicación"}</span>
+                      <strong>{datosListos ? nombreUsuario : ""}</strong>
                     </button>
-                    <button
-                      type="button"
-                      className={styles.editarLugar}
-                      onClick={() => setEditando(true)}
-                      aria-label="Editar la dirección"
-                    >
-                      ✎
-                    </button>
+                    <div className={styles.lugarPerfil}>
+                      <button
+                        type="button"
+                        className={styles.lugarPerfilBoton}
+                        onClick={abrirMapa}
+                        aria-label="Ver la dirección en el mapa"
+                      >
+                        <IconoUbicacion />
+                        <span>{tomaActual.lugar?.trim() || "Sin ubicación"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.editarLugar}
+                        onClick={abrirEditorLugar}
+                        aria-label="Editar la dirección"
+                      >
+                        <IconoEditar />
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
@@ -667,7 +797,7 @@ export function DetalleFotoScreen({
                     onClick={() => setEditandoReflexion(true)}
                     aria-label="Editar reflexión"
                   >
-                    ✎
+                    <IconoEditar />
                   </button>
                 )}
               </div>
@@ -721,9 +851,7 @@ export function DetalleFotoScreen({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  document.getElementById("comentarios")?.scrollIntoView({ behavior: "smooth" })
-                }
+                onClick={irAComentarios}
                 aria-label="Ver comentarios"
               >
                 <img src={comentarioIcono} alt="" aria-hidden="true" />
@@ -805,7 +933,12 @@ export function DetalleFotoScreen({
         </section>
 
         {tomaActual.compartir && (
-          <section className={styles.tarjetaComentarios} id="comentarios" aria-label="Comentarios">
+          <section
+            ref={comentariosRef}
+            className={styles.tarjetaComentarios}
+            id="comentarios"
+            aria-label="Comentarios"
+          >
             <h2 className={styles.titulo}>
               <img src={comentarioIcono} alt="" aria-hidden="true" />
               Comentarios

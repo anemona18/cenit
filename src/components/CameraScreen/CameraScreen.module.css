@@ -1,4 +1,4 @@
-/* Pantalla Camara: medidas tomadas del frame 67:5177 de Figma. */
+/* Pantalla de elección al crear una foto: cámara o galería. */
 .screen {
   position: relative;
   width: 100%;
@@ -7,162 +7,145 @@
   height: 100dvh;
   margin: 0 auto;
   overflow: hidden;
-  background: var(--color-azul-profundo);
+  background: linear-gradient(to bottom, #1a1a42, #232357);
 }
 
-.backgroundPhoto {
+/* Zona táctil de 44 px con el icono de 24 px, como en Reflexión. */
+.back {
   position: absolute;
-  top: -2.04%;
-  left: -21.25%;
-  width: 150.24%;
-  height: 104.08%;
-  max-width: none;
-  object-fit: cover;
-  filter: blur(4.85px);
-}
-
-.takenPhoto {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  object-fit: cover;
-}
-
-/* Cuadro de encuadre punteado. */
-.frame {
-  position: absolute;
-  top: 51.26%;
-  left: calc(40% - 4.15px);
-  width: 97.009px;
-  height: 97.009px;
-  border: 1.5px dashed var(--color-blanco);
-  border-radius: 5px;
-  pointer-events: none;
-}
-
-/* Franja inferior de la camara (rgba(38,38,38,0.2) en Figma). */
-.cameraBar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 13.16%;
-  min-height: 105px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 12.7%;
-  background: rgba(38, 38, 38, 0.2);
-}
-
-.controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 17.02%;
-  width: 100%;
-}
-
-.galleryButton,
-.shutterButton,
-.repeatButton {
+  top: 22px;
+  left: 16px;
+  z-index: 2;
+  display: grid;
+  width: 44px;
+  height: 44px;
   padding: 0;
+  border: 0;
+  place-items: center;
   background: transparent;
-  flex: none;
-  transition: opacity 160ms ease, transform 160ms ease;
+  color: var(--color-blanco);
+  transition: transform 140ms ease, opacity 140ms ease;
 }
 
-.galleryButton:active,
-.shutterButton:active,
-.repeatButton:active {
+.back:active {
   transform: scale(0.94);
   opacity: 0.85;
 }
 
-.galleryButton:disabled,
-.shutterButton:disabled,
-.repeatButton:disabled {
-  opacity: 0.5;
+.back img {
+  width: 24px;
+  height: 24px;
 }
 
-.galleryButton {
-  width: 54.823px;
-  height: 54.823px;
-  border: 0.5px solid var(--color-blanco);
-  border-radius: 5px;
-  overflow: hidden;
-}
-
-.galleryButton img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 5px;
-}
-
-.shutterButton {
-  width: 68.406px;
-  height: 68.406px;
-  padding: 17px;
-  border: 2px solid var(--color-blanco);
-  border-radius: 34.203px;
-}
-
-.shutterButton img {
-  width: 100%;
-  height: 100%;
-}
-
-.repeatButton {
-  width: 55px;
-  height: 54px;
-  border: 0;
-}
-
-.repeatButton img {
-  width: 100%;
-  height: 100%;
-}
-
-/* Confirmacion despues de hacer la foto. */
-.confirmControls {
+.contenido {
   display: flex;
-  align-items: center;
+  min-height: 100%;
+  flex-direction: column;
   justify-content: center;
-  gap: 30px;
-  width: 100%;
+  gap: 32px;
+  padding: 96px 7.05% 48px;
 }
 
-.confirmControls img {
-  width: 19.334px;
-  height: 19.334px;
+.cabecera {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-/* Controles temporales de navegacion/depuracion: no estan en el diseno. */
-.back {
-  position: absolute;
-  top: 18px;
-  left: 18px;
-  z-index: 2;
-  padding: 8px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 20px;
-  background: rgba(38, 38, 38, 0.4);
+.titulo {
+  margin: 0;
   color: var(--color-blanco);
-  font: var(--fw-medium) 14px / 1 var(--font-body);
+  font: var(--fw-semibold) 28px / 1.15 var(--font-display);
 }
 
-.error {
-  position: absolute;
-  top: 68px;
-  left: 20px;
-  right: 20px;
-  z-index: 2;
+.subtitulo {
   margin: 0;
   color: var(--color-beige);
-  font: var(--fw-regular) 13px / 1.4 var(--font-body);
-  text-align: center;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  font: var(--fw-regular) 14px / 1.5 var(--font-body);
+}
+
+.opciones {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.opcion {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 0.5px solid rgba(255, 255, 255, 0.38);
+  border-radius: var(--radius-card);
+  background: var(--color-tarjeta-fondo);
+  color: var(--color-blanco);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease, opacity 140ms ease;
+}
+
+.opcion:active {
+  transform: scale(0.985);
+  background: rgba(49, 49, 104, 0.38);
+}
+
+.opcion:disabled {
+  opacity: 0.6;
+}
+
+.opcion:focus-visible {
+  outline: 2px solid var(--color-blanco);
+  outline-offset: 2px;
+}
+
+.iconoCaja {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border: 0.5px solid var(--color-borde-sutil);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-blanco);
+}
+
+.iconoCaja img {
+  width: 22px;
+  height: 21px;
+}
+
+.iconoCaja svg {
+  width: 24px;
+  height: 24px;
+}
+
+.opcionTexto {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.opcionTexto strong {
+  font: var(--fw-semibold) 16px / 1.2 var(--font-body);
+}
+
+.opcionTexto small {
+  color: var(--color-beige);
+  font: var(--fw-regular) 13px / 1.35 var(--font-body);
+}
+
+.flecha {
+  flex: none;
+  color: var(--color-beige);
+  font: var(--fw-regular) 24px / 1 var(--font-body);
+}
+
+.nota {
+  margin: 0;
+  color: var(--color-azul-claro);
+  font: var(--fw-regular) 12.5px / 1.45 var(--font-body);
 }

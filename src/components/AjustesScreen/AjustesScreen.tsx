@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Camera } from "@capacitor/camera";
 
 import { Toggle } from "../Toggle/Toggle";
+import { IconoEditar } from "../IconoEditar/IconoEditar";
 import {
   estadoPermisoAvisos,
   probarAviso,
@@ -68,20 +69,6 @@ function IconoFlecha(): ReactNode {
         stroke="currentColor"
         strokeWidth="2"
         strokeMiterlimit="10"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function IconoLapiz(): ReactNode {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M14.5 5.5L18.5 9.5M4 20L4.7 15.8L15.1 5.4C15.9 4.6 17.2 4.6 18 5.4L18.6 6C19.4 6.8 19.4 8.1 18.6 8.9L8.2 19.3L4 20Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -386,7 +373,7 @@ export function AjustesScreen({
                     setCreandoCarpeta(false);
                   }}
                 >
-                  <IconoLapiz />
+                  <IconoEditar />
                 </button>
               </div>
             ))}
