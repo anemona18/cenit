@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Geolocation } from "@capacitor/geolocation";
 
 import { BottomNav, type TabId } from "../BottomNav/BottomNav";
@@ -140,6 +140,15 @@ export function HomeScreen({
   const [candidatosLugares, setCandidatosLugares] = useState<CandidatoLugar[]>([]);
   const [posicion, setPosicion] = useState<{ lat: number; lon: number } | null>(null);
   const [estadoUbicacion, setEstadoUbicacion] = useState<"ubicando" | "con" | "sin">("ubicando");
+
+  /* Evita actualizar la pantalla si la persona ya se ha ido a otra pestaña. */
+  const montadoRef = useRef(true);
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+    };
+  }, []);
 
   /* Lugares reales: mis fotos del móvil y las que mis amigos han compartido.
    * Las copias guardadas de amigos se identifican con su publicación original
@@ -316,48 +325,53 @@ export function HomeScreen({
     setPeriodo(periodoAutomatico);
   }, [periodoAutomatico]);
 
-  /* Pedimos la ubicacion y con ella consultamos el tiempo real de Open-Meteo. */
-  useEffect(() => {
-    let vivo = true;
+  /*
+   * Pide la ubicación real y con ella el tiempo de Open-Meteo.
+   * En iPhone/iPad, Safari sólo enseña el aviso si la petición sale de un
+   * toque de la persona; por eso también se llama desde el botón.
+   */
+  const pedirUbicacion = useCallback(async () => {
+    if (!montadoRef.current) return;
+    setEstadoUbicacion("ubicando");
+
     let conCoordenadas = false;
-    void (async () => {
-      try {
-        if (!(await permisoUbicacion())) {
-          if (vivo) {
-            setLugar({ nombre: "Sin ubicación", ciudad: "" });
-            setEstadoUbicacion("sin");
-          }
-          return;
+    try {
+      if (!(await permisoUbicacion())) {
+        if (montadoRef.current) {
+          setLugar({ nombre: "Sin ubicación", ciudad: "" });
+          setEstadoUbicacion("sin");
         }
-
-        const posicion = await Geolocation.getCurrentPosition({
-          enableHighAccuracy: false,
-          timeout: 12_000,
-          maximumAge: 600_000,
-        });
-        if (!vivo) return;
-
-        const lat = posicion.coords.latitude;
-        const lon = posicion.coords.longitude;
-        /* La posición se guarda antes de pedir el tiempo: si el tiempo falla,
-         * los lugares cercanos siguen pudiendo filtrarse por distancia. */
-        conCoordenadas = true;
-        setPosicion({ lat, lon });
-        setEstadoUbicacion("con");
-        const [datos, nombreLugar] = await Promise.all([obtenerTiempo(lat, lon), lugarDe(lat, lon)]);
-        if (vivo) {
-          setTiempo(datos);
-          setLugar(nombreLugar);
-        }
-      } catch (error) {
-        if (vivo && !conCoordenadas) setEstadoUbicacion("sin");
-        console.warn("[CENIT] tiempo real no disponible:", error);
+        return;
       }
-    })();
-    return () => {
-      vivo = false;
-    };
+
+      const posicion = await Geolocation.getCurrentPosition({
+        enableHighAccuracy: false,
+        timeout: 12_000,
+        maximumAge: 600_000,
+      });
+      if (!montadoRef.current) return;
+
+      const lat = posicion.coords.latitude;
+      const lon = posicion.coords.longitude;
+      /* La posición se guarda antes de pedir el tiempo: si el tiempo falla,
+       * los lugares cercanos siguen pudiendo filtrarse por distancia. */
+      conCoordenadas = true;
+      setPosicion({ lat, lon });
+      setEstadoUbicacion("con");
+      const [datos, nombreLugar] = await Promise.all([obtenerTiempo(lat, lon), lugarDe(lat, lon)]);
+      if (montadoRef.current) {
+        setTiempo(datos);
+        setLugar(nombreLugar);
+      }
+    } catch (error) {
+      if (montadoRef.current && !conCoordenadas) setEstadoUbicacion("sin");
+      console.warn("[CENIT] tiempo real no disponible:", error);
+    }
   }, []);
+
+  useEffect(() => {
+    void pedirUbicacion();
+  }, [pedirUbicacion]);
 
   /* Con la ubicación real se programan los avisos en el propio móvil.
    * Se repite al cambiar un interruptor porque las horas son de Open-Meteo. */
@@ -614,13 +628,19 @@ export function HomeScreen({
                 </div>
               ))}
             </div>
+          ) : estadoUbicacion === "sin" ? (
+            <button
+              type="button"
+              className={`${styles.sinLugares} ${styles.sinLugaresBoton}`}
+              onClick={() => void pedirUbicacion()}
+            >
+              Sin ubicación. Toca para permitirla.
+            </button>
           ) : (
             <p className={styles.sinLugares}>
               {estadoUbicacion === "ubicando"
                 ? "Ubicando…"
-                : estadoUbicacion === "sin"
-                  ? "Sin ubicación"
-                  : "Cuando haya fotos cerca de ti, aparecerán aquí."}
+                : "Cuando haya fotos cerca de ti, aparecerán aquí."}
             </p>
           )}
         </section>

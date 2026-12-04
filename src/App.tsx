@@ -31,6 +31,7 @@ import type { TomaCompartida } from "./services/amigos";
 import { guardarToma, type DatosExtraToma, type TomaGuardada } from "./services/guardado";
 import { sincronizarConNube } from "./services/nube";
 import { sincronizarPerfil } from "./services/amigos";
+import { restaurarPerfilPropio } from "./services/perfil";
 import styles from "./App.module.css";
 
 type Entrada =
@@ -90,6 +91,28 @@ export default function App() {
       .catch((error) => console.warn("[CENIT] no se pudo sincronizar:", error));
   }, []);
 
+  /*
+   * Antes de publicar el perfil se recupera el que ya existe en la nube.
+   * En un dispositivo nuevo el nombre, el apodo y la foto están vacíos; sin
+   * esto el perfil se veía vacío y el apodo publicado se borraba.
+   */
+  const prepararPerfil = useCallback(() => {
+    void (async () => {
+      try {
+        await restaurarPerfilPropio();
+      } catch (error) {
+        console.warn("[CENIT] no se pudo recuperar el perfil:", error);
+      }
+      try {
+        await sincronizarPerfil();
+      } catch (error) {
+        console.warn("[CENIT] no se pudo publicar el perfil:", error);
+      }
+      setVersionPerfil((version) => version + 1);
+      setVersionDatos((version) => version + 1);
+    })();
+  }, []);
+
   /* Primera vez: logo -> onboarding -> Inicio 0. Sin sesión real de Firebase,
    * Inicio 0 aparece en cada apertura; con sesión, se salta a la animación.
    * Aunque no haya sesión recordada hay que preguntar a Firebase igualmente:
@@ -129,9 +152,7 @@ export default function App() {
             }
             if (!recordada.iniciada || !recordada.uid) setEntrada("animacion");
             sincronizarNube();
-            void sincronizarPerfil().catch((error) =>
-              console.warn("[CENIT] no se pudo publicar el perfil:", error),
-            );
+            prepararPerfil();
           })
           .catch((error) => {
             console.warn("[CENIT] no se pudo comprobar la sesión al entrar:", error);
@@ -144,7 +165,7 @@ export default function App() {
     return () => {
       activo = false;
     };
-  }, [sincronizarNube]);
+  }, [sincronizarNube, prepararPerfil]);
 
   /* Al volver a la app desde segundo plano se reintenta la sincronización. */
   useEffect(() => {
@@ -237,10 +258,8 @@ export default function App() {
      * hasta Inicio 1. Al arrancar con sesión guardada se va directo animacion. */
     setEntrada("transicion");
     sincronizarNube();
-    void sincronizarPerfil().catch((error) =>
-      console.warn("[CENIT] no se pudo publicar el perfil:", error),
-    );
-  }, [sincronizarNube]);
+    prepararPerfil();
+  }, [sincronizarNube, prepararPerfil]);
   const cerrarSesionDeApp = useCallback(async () => {
     await cerrarSesion();
     setAjustesEnTomas(false);

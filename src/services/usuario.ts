@@ -171,6 +171,23 @@ export async function guardarNombreDesdeCuenta(nombre: string): Promise<Usuario>
   return nuevo;
 }
 
+/* Recupera el nombre publicado en la nube sólo si este dispositivo aún tiene
+ * el nombre de ejemplo. Si la persona ya lo cambió aquí, no se toca. */
+export async function restaurarNombre(nombre: string): Promise<Usuario> {
+  const limpio = nombre.trim();
+  if (!limpio) return obtenerUsuario();
+  const actual = await obtenerUsuario();
+  if (nombreCompleto(actual) !== NOMBRE_POR_DEFECTO) return actual;
+  const partes = limpio.split(/\s+/);
+  const nuevo: Usuario = {
+    ...actual,
+    nombre: partes.shift() ?? limpio,
+    apellidos: partes.join(" ") || undefined,
+  };
+  await guardarUsuario(nuevo);
+  return nuevo;
+}
+
 /* Guarda la foto elegida dentro de la app, nunca en la galería del sistema. */
 export async function guardarAvatar(origen: string): Promise<Usuario> {
   const base64 = await aBase64(origen);
@@ -206,4 +223,37 @@ export async function urlDeAvatar(): Promise<string | null> {
     avatarEnMemoria = null;
     return null;
   }
+}
+
+/*
+ * Recupera la foto de perfil publicada cuando este dispositivo todavía no
+ * tiene una. Si ya hay una foto local, no se pisa.
+ */
+export async function restaurarAvatar(base64: string): Promise<Usuario> {
+  const limpio = base64.trim();
+  if (!limpio) return obtenerUsuario();
+
+  const actual = await obtenerUsuario();
+  if (actual.avatarArchivo) {
+    try {
+      await Filesystem.readFile({
+        path: `${CARPETA_AVATAR}/${actual.avatarArchivo}`,
+        directory: Directory.Data,
+      });
+      return actual;
+    } catch {
+      /* La ficha dice que hay foto, pero el archivo no está: se recupera. */
+    }
+  }
+
+  await Filesystem.writeFile({
+    path: `${CARPETA_AVATAR}/${ARCHIVO_AVATAR}`,
+    data: limpio,
+    directory: Directory.Data,
+    recursive: true,
+  });
+  avatarEnMemoria = `data:image/jpeg;base64,${limpio}`;
+  const nuevo: Usuario = { ...actual, avatarArchivo: ARCHIVO_AVATAR };
+  await guardarUsuario(nuevo);
+  return nuevo;
 }

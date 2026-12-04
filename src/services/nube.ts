@@ -18,7 +18,7 @@ import {
   type Auth,
   type User,
 } from "firebase/auth";
-import { collection, deleteDoc, doc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
 import { getFirestore } from "firebase/firestore";
 import { deleteObject, getBytes, getDownloadURL, getStorage, ref, uploadString } from "firebase/storage";
 
@@ -359,6 +359,54 @@ export async function subirAvatarPerfil(): Promise<string | null> {
   const url = await conTiempoLimite(getDownloadURL(ref(almacen, ruta)), 10000);
   await Preferences.set({ key: clave, value: JSON.stringify({ huella, url }) });
   return url;
+}
+
+/* Perfil propio publicado: lo que verán los amigos dentro de la app. */
+export type PerfilNube = {
+  nombre: string;
+  apodo: string;
+  fotoUrl: string | null;
+};
+
+/*
+ * Lee el perfil propio de la nube para recuperarlo en un dispositivo nuevo.
+ * `null` = la cuenta todavía no tiene perfil publicado.
+ * `undefined` = no se pudo leer (sin red): se volverá a intentar al abrir.
+ */
+export async function leerPerfilPropio(): Promise<PerfilNube | null | undefined> {
+  const uid = uidActual();
+  if (!uid) return null;
+
+  try {
+    const documento = await conTiempoLimite(getDoc(doc(baseDatos, "perfiles", uid)), 12000);
+    if (!documento.exists()) return null;
+    const datos = documento.data();
+    return {
+      nombre: typeof datos.nombre === "string" ? datos.nombre : "",
+      apodo: typeof datos.apodo === "string" ? datos.apodo : "",
+      fotoUrl: typeof datos.fotoUrl === "string" ? datos.fotoUrl : null,
+    };
+  } catch (error) {
+    console.warn("[CENIT] no se pudo leer el perfil propio:", error);
+    return undefined;
+  }
+}
+
+/* Baja la foto de perfil publicada para verla en un dispositivo nuevo. */
+export async function descargarAvatarPropio(): Promise<string | null> {
+  const uid = uidActual();
+  if (!uid) return null;
+
+  try {
+    const bytes = await conTiempoLimite(
+      getBytes(ref(almacen, `usuarios/${uid}/perfil/avatar.jpg`)),
+      20000,
+    );
+    return bytesABase64(bytes);
+  } catch (error) {
+    console.warn("[CENIT] no se pudo descargar la foto de perfil:", error);
+    return null;
+  }
 }
 
 async function sincronizarCarpetas(): Promise<void> {

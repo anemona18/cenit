@@ -14,8 +14,15 @@ import {
   where,
 } from "firebase/firestore";
 
-import { baseDatos, datosAToma, nombreActual, subirAvatarPerfil, uidActual } from "./nube";
-import { usuarioEnCache } from "./usuario";
+import {
+  baseDatos,
+  datosAToma,
+  leerPerfilPropio,
+  nombreActual,
+  subirAvatarPerfil,
+  uidActual,
+} from "./nube";
+import { nombreCompleto, obtenerUsuario, usuarioEnCache } from "./usuario";
 import { clavePorCuenta, uidDeCuenta } from "./cuenta";
 import {
   actualizarDatosToma,
@@ -142,21 +149,42 @@ export async function leerApodo(): Promise<string> {
   return limpio;
 }
 
-/** Guarda el apodo elegido en Perfil y lo publica para que puedan buscarlo. */
-export async function guardarApodo(apodo: string): Promise<string> {
+/** Guarda el apodo en el móvil sin publicarlo todavía. */
+export async function guardarApodoLocal(apodo: string): Promise<string> {
   const limpio = apodo.trim().slice(0, 24);
   apodoEnMemoria = { uid: uidDeCuenta(), valor: limpio };
   await Preferences.set({ key: clavePorCuenta(CLAVE_APODO), value: limpio });
-  await sincronizarPerfil();
+  return limpio;
+}
+
+/** Guarda el apodo elegido en Perfil y lo publica para que puedan buscarlo. */
+export async function guardarApodo(apodo: string): Promise<string> {
+  const limpio = await guardarApodoLocal(apodo);
+  /* Aquí sí se permite dejarlo vacío: la persona lo borró a propósito. */
+  await sincronizarPerfil(true);
   return limpio;
 }
 
 /** Publica nombre, apodo y foto de perfil, sin correos ni otros datos privados. */
-export async function sincronizarPerfil(): Promise<void> {
+export async function sincronizarPerfil(apodoVacioPermitido = false): Promise<void> {
   const uid = uidActual();
   if (!uid) return;
-  const apodo = await leerApodo();
-  const nombre = nombreActual() ?? "";
+  let apodo = await leerApodo();
+  const local = await obtenerUsuario();
+  const nombre = (nombreActual() ?? nombreCompleto(local)).trim();
+
+  /*
+   * En un dispositivo nuevo el apodo local está vacío. Antes de publicar se
+   * lee el de la nube: así no se borra el que ya tenía la cuenta al entrar
+   * desde otro móvil o desde Safari.
+   */
+  if (!apodo && !apodoVacioPermitido) {
+    const remoto = await leerPerfilPropio();
+    if (remoto?.apodo) {
+      apodo = await guardarApodoLocal(remoto.apodo);
+    }
+  }
+
   let fotoUrl: string | null = null;
   try {
     fotoUrl = await subirAvatarPerfil();
@@ -165,12 +193,15 @@ export async function sincronizarPerfil(): Promise<void> {
   }
   const datos: Record<string, unknown> = {
     uid,
-    nombre,
     apodo,
-    nombreBusqueda: normalizarTexto(nombre),
     apodoBusqueda: normalizarTexto(apodo),
     actualizado: serverTimestamp(),
   };
+  /* Si la sesión no trae nombre, no se borra el que ya está publicado. */
+  if (nombre) {
+    datos.nombre = nombre;
+    datos.nombreBusqueda = normalizarTexto(nombre);
+  }
   if (fotoUrl) datos.fotoUrl = fotoUrl;
   await setDoc(doc(baseDatos, "perfiles", uid), datos, { merge: true });
 }

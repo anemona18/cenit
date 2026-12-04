@@ -548,6 +548,23 @@
   color: var(--color-burdeos-oscuro);
 }
 
+/*
+ * En iPhone/iPad el aviso de ubicación sólo aparece al tocar algo.
+ * Este botón mantiene el texto del diseño y deja un área táctil de 44 px.
+ */
+.sinLugaresBoton {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 8px 0 0;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .iconoLugar {
   display: flex;
   align-items: center;
