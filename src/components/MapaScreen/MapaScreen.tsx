@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import * as L from "leaflet";
 
@@ -36,6 +37,7 @@ import styles from "./MapaScreen.module.css";
 
 type MapaScreenProps = {
   active: TabId;
+  datosVersion: number;
   onTabChange: (tab: TabId) => void;
   onAbrirToma: (toma: TomaGuardada) => void;
   onAbrirCompartida: (toma: TomaCompartida) => void;
@@ -157,12 +159,43 @@ const FORMA_BURBUJA =
  * burdeos (como el PNG de Figma) y las letras oscuras en blancas. Es una
  * matriz de color, no un modo de mezcla, para que funcione siempre igual.
  */
-const MATRIZ_BURDEOS = [
+const MATRIZ_BURDEOS_NUMEROS = [
   -0.1704, -0.5732, -0.0579, 0, 1.1103,
   -0.2046, -0.6882, -0.0695, 0, 1.0925,
   -0.1819, -0.6118, -0.0618, 0, 1.0711,
   0, 0, 0, 1, 0,
-].join(" ");
+];
+const MATRIZ_BURDEOS = MATRIZ_BURDEOS_NUMEROS.join(" ");
+
+/*
+ * La misma matriz del filtro SVG, aplicada píxel a píxel. Safari/iPad no
+ * pinta `contexto.filter` con un filtro SVG y el mapa salía con los colores
+ * normales; así el burdeos se ve igual en la web.
+ */
+function pintarBurdeos(contexto: CanvasRenderingContext2D, ancho: number, alto: number): void {
+  const imagen = contexto.getImageData(0, 0, ancho, alto);
+  const datos = imagen.data;
+  const m = MATRIZ_BURDEOS_NUMEROS;
+  for (let i = 0; i < datos.length; i += 4) {
+    const r = datos[i] / 255;
+    const g = datos[i + 1] / 255;
+    const b = datos[i + 2] / 255;
+    const a = datos[i + 3] / 255;
+    datos[i] = Math.min(
+      255,
+      Math.max(0, (m[0] * r + m[1] * g + m[2] * b + m[3] * a + m[4]) * 255),
+    );
+    datos[i + 1] = Math.min(
+      255,
+      Math.max(0, (m[5] * r + m[6] * g + m[7] * b + m[8] * a + m[9]) * 255),
+    );
+    datos[i + 2] = Math.min(
+      255,
+      Math.max(0, (m[10] * r + m[11] * g + m[12] * b + m[13] * a + m[14]) * 255),
+    );
+  }
+  contexto.putImageData(imagen, 0, 0);
+}
 
 /*
  * Teselas con el burdeos ya guardado en la propia imagen.
@@ -177,16 +210,32 @@ class CapaBurdeos extends L.TileLayer {
     lienzo.width = tamano.x;
     lienzo.height = tamano.y;
 
+    /* En el móvil el lienzo aplica el filtro SVG de serie. En el navegador
+     * (sobre todo Safari/iPad) se colorea la tesela píxel a píxel. */
+    const conFiltroSvg = Capacitor.isNativePlatform();
+
     const imagen = new Image();
     imagen.decoding = "async";
+    /* Para poder leer los píxeles en la web la tesela debe venir con CORS.
+     * OpenStreetMap lo permite; si fallara, se vería igual sin el burdeos. */
+    if (!conFiltroSvg) imagen.crossOrigin = "anonymous";
     imagen.onload = () => {
       const contexto = lienzo.getContext("2d");
       if (!contexto) {
         done(new Error("Sin contexto de lienzo"), lienzo);
         return;
       }
-      contexto.filter = "url(#cenit-burdeos)";
-      contexto.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+      if (conFiltroSvg) {
+        contexto.filter = "url(#cenit-burdeos)";
+        contexto.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+      } else {
+        contexto.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+        try {
+          pintarBurdeos(contexto, lienzo.width, lienzo.height);
+        } catch (error) {
+          console.warn("[CENIT] no se pudo colorear la tesela del mapa:", error);
+        }
+      }
       done(undefined, lienzo);
     };
     imagen.onerror = () => done(new Error("No se pudo cargar la tesela"), lienzo);
@@ -448,6 +497,7 @@ function popupDe(
 
 export function MapaScreen({
   active,
+  datosVersion,
   onTabChange,
   onAbrirToma,
   onAbrirCompartida,
@@ -969,7 +1019,7 @@ export function MapaScreen({
     return () => {
       vivo = false;
     };
-  }, [pintar, ajustarVista]);
+  }, [pintar, ajustarVista, datosVersion]);
 
   /* Ubicaciones de amigos: solo fotos que ellos han marcado como compartidas. */
   useEffect(() => {

@@ -47,6 +47,7 @@ import styles from "./HomeScreen.module.css";
 
 type HomeScreenProps = {
   active: TabId;
+  datosVersion: number;
   onTabChange: (tab: TabId) => void;
   notificacion: boolean;
   onNotificacionCerrar: () => void;
@@ -109,6 +110,7 @@ function nombreDia(fechaIso: string, indice: number): string {
 
 export function HomeScreen({
   active,
+  datosVersion,
   onTabChange,
   notificacion,
   onNotificacionCerrar,
@@ -186,7 +188,7 @@ export function HomeScreen({
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [datosVersion]);
 
   /* "Cerca de ti" es una distancia real: hasta 25 km desde tu posición.
    * Sin posición no se muestra ningún lugar lejano como si fuera cercano. */

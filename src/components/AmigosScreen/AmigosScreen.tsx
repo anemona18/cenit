@@ -186,11 +186,18 @@ export function AmigosScreen({
           }),
           idsActividadLeida().catch(() => [] as string[]),
         ]);
-      const grupos = await Promise.all(listaAmigos.map((amigo) => tomasCompartidasDe(amigo)));
+
+      /* Los amigos y las invitaciones se muestran en cuanto llegan. Las fotos
+       * compartidas se piden después: antes la lista entera esperaba a todas
+       * las fotos y el amigo tardaba mucho en aparecer. */
       setAmigos(listaAmigos);
       setInvitaciones(listaInvitaciones);
       setActividad(listaActividad);
       setLeidos(listaLeidos);
+
+      const grupos = await Promise.all(
+        listaAmigos.map((amigo) => tomasCompartidasDe(amigo).catch(() => [])),
+      );
       setFotos(grupos.flat().sort((a, b) => b.fecha.localeCompare(a.fecha)));
     } catch (fallo) {
       console.error("[CENIT] no se pudo cargar Amigos:", fallo);

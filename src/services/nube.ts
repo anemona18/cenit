@@ -434,23 +434,39 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
   }
 
   const idsLocales = new Set(locales.map((toma) => toma.id));
-  for (const [id, datos] of enNube) {
-    if (idsLocales.has(id) || typeof datos.archivo !== "string") continue;
-    try {
-      const bytes = await conTiempoLimite(
-        getBytes(ref(almacen, rutaArchivo(uid, datos.archivo))),
-        20000,
-      );
-      await Filesystem.writeFile({
-        path: `tomas/${datos.archivo}`,
-        data: bytesABase64(bytes),
-        directory: Directory.Data,
-        recursive: true,
-      });
-      resultado.push(datosAToma(id, datos));
+  const porBajar = [...enNube].filter(
+    ([id, datos]) => !idsLocales.has(id) && typeof datos.archivo === "string",
+  );
+
+  /* Las fotos se bajan de 4 en 4. Una sola a la vez hacía que en un móvil
+   * nuevo (o al entrar desde la web) tardaran muchísimo en aparecer. */
+  for (let inicio = 0; inicio < porBajar.length; inicio += 4) {
+    const lote = porBajar.slice(inicio, inicio + 4);
+    const descargadas = await Promise.all(
+      lote.map(async ([id, datos]) => {
+        const archivo = String(datos.archivo);
+        try {
+          const bytes = await conTiempoLimite(
+            getBytes(ref(almacen, rutaArchivo(uid, archivo))),
+            20000,
+          );
+          await Filesystem.writeFile({
+            path: `tomas/${archivo}`,
+            data: bytesABase64(bytes),
+            directory: Directory.Data,
+            recursive: true,
+          });
+          return datosAToma(id, datos);
+        } catch (error) {
+          console.warn("[CENIT] no se pudo bajar una toma de la nube:", id, error);
+          return null;
+        }
+      }),
+    );
+    for (const toma of descargadas) {
+      if (!toma) continue;
+      resultado.push(toma);
       bajadas += 1;
-    } catch (error) {
-      console.warn("[CENIT] no se pudo bajar una toma de la nube:", id, error);
     }
   }
 

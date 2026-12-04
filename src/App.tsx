@@ -67,6 +67,7 @@ export default function App() {
   const [notificacion, setNotificacion] = useState(false);
   const [extraToma, setExtraToma] = useState<DatosExtraToma>({});
   const [versionPerfil, setVersionPerfil] = useState(0);
+  const [versionDatos, setVersionDatos] = useState(0);
   const [tomaDetalle, setTomaDetalle] = useState<TomaGuardada | null>(null);
   const [detalleCompartida, setDetalleCompartida] = useState<TomaCompartida | undefined>(undefined);
   const [tomaFocoMapa, setTomaFocoMapa] = useState<FocoMapa | null>(null);
@@ -75,6 +76,19 @@ export default function App() {
   const [entrada, setEntrada] = useState<Entrada>("comprobando");
   const guardandoRef = useRef(false);
   const volverRef = useRef<() => void>(() => {});
+
+  /* La nube puede traer fotos nuevas (por ejemplo, al entrar desde otro
+   * dispositivo). Al terminar, subimos la versión de datos para que las
+   * pantallas que ya están abiertas vuelvan a leerlas. */
+  const sincronizarNube = useCallback(() => {
+    void sincronizarConNube()
+      .then((resultado) => {
+        if (resultado.bajadas > 0 || resultado.subidas > 0) {
+          setVersionDatos((version) => version + 1);
+        }
+      })
+      .catch((error) => console.warn("[CENIT] no se pudo sincronizar:", error));
+  }, []);
 
   /* Primera vez: logo -> onboarding -> Inicio 0. Sin sesión real de Firebase,
    * Inicio 0 aparece en cada apertura; con sesión, se salta a la animación.
@@ -114,9 +128,7 @@ export default function App() {
               return;
             }
             if (!recordada.iniciada || !recordada.uid) setEntrada("animacion");
-            void sincronizarConNube().catch((error) =>
-              console.warn("[CENIT] no se pudo sincronizar al entrar:", error),
-            );
+            sincronizarNube();
             void sincronizarPerfil().catch((error) =>
               console.warn("[CENIT] no se pudo publicar el perfil:", error),
             );
@@ -132,23 +144,21 @@ export default function App() {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [sincronizarNube]);
 
   /* Al volver a la app desde segundo plano se reintenta la sincronización. */
   useEffect(() => {
     let manejador: PluginListenerHandle | undefined;
     void AppNative.addListener("appStateChange", ({ isActive }) => {
       if (!isActive) return;
-      void sincronizarConNube().catch((error) =>
-        console.warn("[CENIT] no se pudo sincronizar al volver:", error),
-      );
+      sincronizarNube();
     }).then((handle) => {
       manejador = handle;
     });
     return () => {
       void manejador?.remove();
     };
-  }, []);
+  }, [sincronizarNube]);
 
   /* Botón/gesto «atrás» del móvil: vuelve a la pantalla anterior de CENIT.
    * Escuchar este evento desactiva la salida automática de Android, así que
@@ -226,13 +236,11 @@ export default function App() {
     /* Solo después de registrarnos hacemos viajar los círculos de Inicio 0
      * hasta Inicio 1. Al arrancar con sesión guardada se va directo animacion. */
     setEntrada("transicion");
-    void sincronizarConNube().catch((error) =>
-      console.warn("[CENIT] no se pudo sincronizar tras entrar:", error),
-    );
+    sincronizarNube();
     void sincronizarPerfil().catch((error) =>
       console.warn("[CENIT] no se pudo publicar el perfil:", error),
     );
-  }, []);
+  }, [sincronizarNube]);
   const cerrarSesionDeApp = useCallback(async () => {
     await cerrarSesion();
     setAjustesEnTomas(false);
@@ -322,6 +330,7 @@ export default function App() {
     pantalla = (
       <HomeScreen
         active={tab}
+        datosVersion={versionDatos}
         onTabChange={handleTab}
         onAbrirPerfil={abrirPerfil}
         notificacion={notificacion}
@@ -346,6 +355,7 @@ export default function App() {
     pantalla = (
       <MapaScreen
         active={tab}
+        datosVersion={versionDatos}
         onTabChange={handleTab}
         foco={tomaFocoMapa}
         onAbrirToma={(toma) => {
@@ -400,6 +410,7 @@ export default function App() {
           setScreen("ajustes");
         }}
         version={versionPerfil}
+        datosVersion={versionDatos}
       />
     );
   } else if (screen === "ajustes") {

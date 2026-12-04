@@ -28,6 +28,7 @@ type PerfilScreenProps = {
   onAbrirToma: (toma: TomaGuardada) => void;
   onAbrirAjustes: () => void;
   version: number;
+  datosVersion: number;
 };
 
 const DIAS_SEMANA = ["L", "M", "X", "J", "V", "S", "D"];
@@ -83,6 +84,7 @@ export function PerfilScreen({
   onAbrirToma,
   onAbrirAjustes,
   version,
+  datosVersion,
 }: PerfilScreenProps): ReactNode {
   const contenidoRef = useRef<HTMLDivElement>(null);
   const [tomas, setTomas] = useState<TomaGuardada[]>([]);
@@ -166,7 +168,7 @@ export function PerfilScreen({
       vivo = false;
       window.clearTimeout(temporizador);
     };
-  }, [version]);
+  }, [version, datosVersion]);
 
   /* Un día con toma abre su detalle. Si hay varias tomas ese día, las
      ordenadas dejan la más reciente como primera y es la que se abre. */
