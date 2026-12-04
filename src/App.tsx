@@ -95,6 +95,14 @@ export default function App() {
           return;
         }
 
+        /* En el móvil, sin sesión recordada se entra directo a Inicio 0 como
+         * siempre. En la web no se puede decidir aún: al volver de Google la
+         * sesión llega en este momento y hay que recogerla. */
+        if (Capacitor.isNativePlatform() && !recordada.iniciada) {
+          setEntrada("inicio0");
+          return;
+        }
+
         /* Con la sesión guardada ya sabemos de quién son los datos del móvil:
          * la animación aparece al instante y Firebase se comprueba después. */
         if (recordada.iniciada && recordada.uid) setEntrada("animacion");
