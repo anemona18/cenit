@@ -19,7 +19,7 @@ import {
   type User,
 } from "firebase/auth";
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
-import { getFirestore } from "firebase/firestore";
+import { getFirestore, initializeFirestore } from "firebase/firestore";
 import { deleteObject, getBytes, getDownloadURL, getStorage, ref, uploadString } from "firebase/storage";
 
 import { obtenerCarpetas, type Carpeta } from "./carpetas";
@@ -42,7 +42,24 @@ const configuracion = {
 };
 
 const app = getApps().length ? getApp() : initializeApp(configuracion);
-export const baseDatos = getFirestore(app);
+
+/*
+ * En Safari/iPad (sobre todo iOS 26) el transporte por defecto de Firestore
+ * (WebChannel con streaming) puede quedarse esperando para siempre y entonces
+ * no llegan ni el perfil ni las fotos. El sondeo largo es más lento en teoría,
+ * pero es el transporte que funciona de forma fiable en Safari. Android sigue
+ * usando exactamente el mismo transporte de siempre.
+ */
+function crearBaseDatos() {
+  if (Capacitor.isNativePlatform()) return getFirestore(app);
+  try {
+    return initializeFirestore(app, { experimentalForceLongPolling: true });
+  } catch {
+    return getFirestore(app);
+  }
+}
+
+export const baseDatos = crearBaseDatos();
 const almacen = getStorage(app);
 const CLAVE_AVATAR_PUBLICADO = "cenit:avatar-publicado";
 
@@ -143,7 +160,9 @@ export async function entrarConGoogle(): Promise<SesionWeb | null> {
 export async function sesionWeb(): Promise<SesionWeb | null> {
   const a = auth();
   try {
-    const resultado = await getRedirectResult(a);
+    /* Si Safari deja esta espera colgada, no puede bloquear el arranque:
+     * seguimos con el usuario que Firebase ya tenga restaurado en memoria. */
+    const resultado = await conTiempoLimite(getRedirectResult(a), 8000);
     if (resultado?.user) {
       return aSesionWeb(resultado.user);
     }
@@ -151,7 +170,9 @@ export async function sesionWeb(): Promise<SesionWeb | null> {
     console.warn("[CENIT] no se pudo recoger la vuelta de Google:", error);
   }
 
-  const usuario = a.currentUser ?? (await esperarEstadoInicial(a));
+  const usuario =
+    a.currentUser ??
+    (await conTiempoLimite(esperarEstadoInicial(a), 8000).catch(() => null));
   return aSesionWeb(usuario);
 }
 
@@ -510,11 +531,28 @@ async function bajarToma(
   }
 }
 
+/* Lee la lista de tomas con límite de tiempo y un reintento. Sin esto, una
+ * conexión que se queda a medias en Safari bloqueaba la sincronización para
+ * siempre (la promesa nunca terminaba y no se volvía a intentar). */
+async function leerTomasDeNube(uid: string) {
+  const referencia = collection(baseDatos, "usuarios", uid, "tomas");
+  for (let intento = 1; intento <= 2; intento += 1) {
+    try {
+      return await conTiempoLimite(getDocs(referencia), 20000);
+    } catch (error) {
+      console.warn("[CENIT] no se pudo leer la lista de tomas, intento", intento, error);
+      if (intento === 2) throw error;
+      await new Promise((resolver) => setTimeout(resolver, 1200));
+    }
+  }
+  throw new Error("No se pudo leer la lista de tomas");
+}
+
 async function sincronizar(): Promise<ResultadoSincronizacion> {
   const uid = uidActual();
   if (!uid) return { subidas: 0, bajadas: 0 };
 
-  const instantanea = await getDocs(collection(baseDatos, "usuarios", uid, "tomas"));
+  const instantanea = await leerTomasDeNube(uid);
   const enNube = new Map<string, Record<string, unknown>>();
   instantanea.forEach((documento) => enNube.set(documento.id, documento.data()));
 

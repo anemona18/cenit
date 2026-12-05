@@ -129,12 +129,17 @@ export function AjustesScreen({
     try {
       const guardadas = await obtenerTomas();
       const ordenadas = [...guardadas].sort((a, b) => b.fecha.localeCompare(a.fecha));
-      const pares = await Promise.all(
+      /* Una foto ilegible no debe ocultar el resto de la lista. */
+      const resultados = await Promise.allSettled(
         ordenadas.map(async (toma): Promise<[string, string]> => [
           toma.id,
           await urlDeToma(toma.archivo),
         ]),
       );
+      const pares: [string, string][] = [];
+      for (const resultado of resultados) {
+        if (resultado.status === "fulfilled") pares.push(resultado.value);
+      }
       setTomas(ordenadas);
       setUrlsTomas(Object.fromEntries(pares));
     } catch (error) {

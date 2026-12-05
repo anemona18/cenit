@@ -149,12 +149,18 @@ export function PerfilScreen({
         try {
           const guardadas = await obtenerTomas();
           const ordenadas = [...guardadas].sort((a, b) => b.fecha.localeCompare(a.fecha));
-          const pares = await Promise.all(
+          /* Si una sola foto no se puede leer, las demás deben seguir
+           * apareciendo. Antes un único fallo dejaba la pantalla vacía. */
+          const resultados = await Promise.allSettled(
             ordenadas.map(async (toma): Promise<[string, string]> => [
               toma.id,
               await urlDeToma(toma.archivo),
             ]),
           );
+          const pares: [string, string][] = [];
+          for (const resultado of resultados) {
+            if (resultado.status === "fulfilled") pares.push(resultado.value);
+          }
           if (vivo) {
             setTomas(ordenadas);
             setUrls(Object.fromEntries(pares));
