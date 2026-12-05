@@ -113,6 +113,10 @@ function esperarEstadoInicial(a: Auth): Promise<User | null> {
 export async function entrarConGoogle(): Promise<SesionWeb | null> {
   if (!Capacitor.isNativePlatform()) {
     const proveedor = new GoogleAuthProvider();
+    /* Safari e iPad recuerdan la última cuenta de Google. Si no se pide el
+     * selector, la app puede entrar con otra cuenta distinta a la del móvil
+     * y parece que las fotos y el perfil no se han sincronizado. */
+    proveedor.setCustomParameters({ prompt: "select_account" });
     try {
       const resultado = await signInWithPopup(auth(), proveedor);
       return aSesionWeb(resultado.user);
@@ -458,6 +462,54 @@ export function sincronizarConNube(): Promise<ResultadoSincronizacion> {
   return sincronizando;
 }
 
+/* Comprueba si la foto está de verdad en este dispositivo. La lista guardada
+ * puede existir aunque el navegador haya borrado los archivos (por ejemplo,
+ * Safari al liberar espacio); en ese caso hay que volver a bajarla. */
+async function existeArchivo(archivo: string): Promise<boolean> {
+  try {
+    await Filesystem.stat({ path: `tomas/${archivo}`, directory: Directory.Data });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* Baja una foto de la nube y la guarda en el dispositivo. En Safari se
+ * reintenta una vez porque la escritura en IndexedDB puede fallar al abrir
+ * la base de datos por primera vez. */
+async function bajarToma(
+  uid: string,
+  id: string,
+  datos: Record<string, unknown>,
+): Promise<TomaGuardada | null> {
+  const archivo = String(datos.archivo);
+  try {
+    const bytes = await conTiempoLimite(
+      getBytes(ref(almacen, rutaArchivo(uid, archivo))),
+      20000,
+    );
+    const base64 = bytesABase64(bytes);
+    for (let intento = 1; intento <= 2; intento += 1) {
+      try {
+        await Filesystem.writeFile({
+          path: `tomas/${archivo}`,
+          data: base64,
+          directory: Directory.Data,
+          recursive: true,
+        });
+        return datosAToma(id, datos);
+      } catch (error) {
+        console.warn("[CENIT] intento de guardado local", intento, "falló:", archivo, error);
+        if (intento < 2) await new Promise((resolver) => setTimeout(resolver, 800));
+      }
+    }
+    return null;
+  } catch (error) {
+    console.warn("[CENIT] no se pudo bajar una toma de la nube:", id, error);
+    return null;
+  }
+}
+
 async function sincronizar(): Promise<ResultadoSincronizacion> {
   const uid = uidActual();
   if (!uid) return { subidas: 0, bajadas: 0 };
@@ -467,11 +519,19 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
   instantanea.forEach((documento) => enNube.set(documento.id, documento.data()));
 
   const locales = await obtenerTomas();
-  const resultado: TomaGuardada[] = [...locales];
+  /* Se conservan todos los datos locales, pero solo se consideran completos
+   * los que tienen su archivo. Así una lista antigua sin fotos se repara
+   * bajando de nuevo los archivos que falten. */
+  const conArchivo: TomaGuardada[] = [];
+  for (const toma of locales) {
+    if (await existeArchivo(toma.archivo)) conArchivo.push(toma);
+  }
+
+  const resultado = new Map<string, TomaGuardada>(locales.map((toma) => [toma.id, toma]));
   let subidas = 0;
   let bajadas = 0;
 
-  for (const toma of locales) {
+  for (const toma of conArchivo) {
     if (enNube.has(toma.id)) continue;
     try {
       await subirToma(toma);
@@ -481,39 +541,22 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
     }
   }
 
-  const idsLocales = new Set(locales.map((toma) => toma.id));
+  const idsLocales = new Set(conArchivo.map((toma) => toma.id));
   const porBajar = [...enNube].filter(
     ([id, datos]) => !idsLocales.has(id) && typeof datos.archivo === "string",
   );
 
-  /* Las fotos se bajan de 4 en 4. Una sola a la vez hacía que en un móvil
-   * nuevo (o al entrar desde la web) tardaran muchísimo en aparecer. */
-  for (let inicio = 0; inicio < porBajar.length; inicio += 4) {
-    const lote = porBajar.slice(inicio, inicio + 4);
+  /* En el ordenador/iPad se baja de una en una: Safari puede fallar si abre
+   * IndexedDB con varias escrituras a la vez. En el móvil, de 4 en 4. */
+  const tamanoLote = Capacitor.isNativePlatform() ? 4 : 1;
+  for (let inicio = 0; inicio < porBajar.length; inicio += tamanoLote) {
+    const lote = porBajar.slice(inicio, inicio + tamanoLote);
     const descargadas = await Promise.all(
-      lote.map(async ([id, datos]) => {
-        const archivo = String(datos.archivo);
-        try {
-          const bytes = await conTiempoLimite(
-            getBytes(ref(almacen, rutaArchivo(uid, archivo))),
-            20000,
-          );
-          await Filesystem.writeFile({
-            path: `tomas/${archivo}`,
-            data: bytesABase64(bytes),
-            directory: Directory.Data,
-            recursive: true,
-          });
-          return datosAToma(id, datos);
-        } catch (error) {
-          console.warn("[CENIT] no se pudo bajar una toma de la nube:", id, error);
-          return null;
-        }
-      }),
+      lote.map(([id, datos]) => bajarToma(uid, id, datos)),
     );
     for (const toma of descargadas) {
       if (!toma) continue;
-      resultado.push(toma);
+      resultado.set(toma.id, toma);
       bajadas += 1;
     }
   }
@@ -521,9 +564,15 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
   if (subidas || bajadas) {
     await Preferences.set({
       key: clavePorCuenta("cenit:tomas"),
-      value: JSON.stringify(resultado),
+      value: JSON.stringify([...resultado.values()]),
     });
   }
+  console.info("[CENIT] sincronización:", {
+    enNube: enNube.size,
+    locales: conArchivo.length,
+    subidas,
+    bajadas,
+  });
   try {
     await conTiempoLimite(sincronizarCarpetas(), 20000);
   } catch (error) {
