@@ -134,11 +134,21 @@ export async function obtenerTomas(): Promise<TomaGuardada[]> {
 
 /* Devuelve la foto privada lista para mostrar en un <img>. */
 export async function urlDeToma(archivo: string): Promise<string> {
-  const { data } = await Filesystem.readFile({
-    path: `${CARPETA}/${archivo}`,
-    directory: Directory.Data,
-  });
-  return `data:image/jpeg;base64,${data}`;
+  try {
+    const { data } = await Filesystem.readFile({
+      path: `${CARPETA}/${archivo}`,
+      directory: Directory.Data,
+    });
+    return `data:image/jpeg;base64,${data}`;
+  } catch (error) {
+    /* En Safari el almacenamiento interno puede fallar. En la web pedimos a
+     * Firebase un enlace directo a la foto; Android sigue igual que siempre. */
+    if (Capacitor.isNativePlatform()) throw error;
+    const { enlaceDeToma } = await import("./nube");
+    const enlace = await enlaceDeToma(archivo);
+    if (enlace) return enlace;
+    throw error;
+  }
 }
 
 /* Actualiza cualquier dato editable de una toma ya guardada. */

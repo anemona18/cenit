@@ -1,3 +1,5 @@
+import { Capacitor } from "@capacitor/core";
+
 import { descargarAvatarPropio, leerPerfilPropio, uidActual } from "./nube";
 import { guardarApodoLocal, leerApodo } from "./amigos";
 import {
@@ -44,7 +46,11 @@ export async function restaurarPerfilPropio(): Promise<void> {
     await guardarApodoLocal(perfil.apodo);
   }
   if (faltaAvatar && perfil.fotoUrl) {
-    const avatar = await descargarAvatarPropio();
-    if (avatar) await restaurarAvatar(avatar);
+    /* En la web no se copia la foto: urlDeAvatar() usará su enlace directo.
+     * En el móvil se sigue guardando la copia local como siempre. */
+    if (Capacitor.isNativePlatform()) {
+      const avatar = await descargarAvatarPropio();
+      if (avatar) await restaurarAvatar(avatar);
+    }
   }
 }

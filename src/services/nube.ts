@@ -205,6 +205,53 @@ function rutaArchivo(uid: string, archivo: string): string {
   return `usuarios/${uid}/tomas/${archivo}`;
 }
 
+/*
+ * En la web (Safari/iPad) el almacenamiento interno del navegador puede
+ * rechazar los archivos. En ese caso no hace falta copiar la foto: se pide a
+ * Firebase un enlace directo y el <img> la carga desde ahí. Estos enlaces se
+ * recuerdan en memoria para no pedirlos dos veces en la misma sesión.
+ */
+const enlacesTomas = new Map<string, string>();
+let enlaceAvatar: string | null = null;
+let avatarSinEnlace = false;
+
+export async function enlaceDeToma(archivo: string): Promise<string | null> {
+  const uid = uidActual();
+  if (!uid) return null;
+  const recordado = enlacesTomas.get(archivo);
+  if (recordado) return recordado;
+  try {
+    const url = await conTiempoLimite(
+      getDownloadURL(ref(almacen, rutaArchivo(uid, archivo))),
+      15000,
+    );
+    enlacesTomas.set(archivo, url);
+    return url;
+  } catch (error) {
+    console.warn("[CENIT] no se pudo obtener el enlace de la toma:", archivo, error);
+    return null;
+  }
+}
+
+export async function enlaceDeAvatar(): Promise<string | null> {
+  const uid = uidActual();
+  if (!uid) return null;
+  if (enlaceAvatar) return enlaceAvatar;
+  if (avatarSinEnlace) return null;
+  try {
+    const url = await conTiempoLimite(
+      getDownloadURL(ref(almacen, `usuarios/${uid}/perfil/avatar.jpg`)),
+      15000,
+    );
+    enlaceAvatar = url;
+    return url;
+  } catch (error) {
+    console.warn("[CENIT] no se pudo obtener el enlace del avatar:", error);
+    avatarSinEnlace = true;
+    return null;
+  }
+}
+
 /* Evita que una bajada lenta deje la sincronización esperando para siempre. */
 function conTiempoLimite<T>(promesa: Promise<T>, milisegundos: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -382,6 +429,8 @@ export async function subirAvatarPerfil(): Promise<string | null> {
     20000,
   );
   const url = await conTiempoLimite(getDownloadURL(ref(almacen, ruta)), 10000);
+  enlaceAvatar = url;
+  avatarSinEnlace = false;
   await Preferences.set({ key: clave, value: JSON.stringify({ huella, url }) });
   return url;
 }
@@ -487,6 +536,9 @@ export function sincronizarConNube(): Promise<ResultadoSincronizacion> {
  * puede existir aunque el navegador haya borrado los archivos (por ejemplo,
  * Safari al liberar espacio); en ese caso hay que volver a bajarla. */
 async function existeArchivo(archivo: string): Promise<boolean> {
+  /* En la web la lista guardada es la fuente de verdad: las fotos se ven con
+   * su enlace de Firebase y no dependen del almacenamiento del navegador. */
+  if (!Capacitor.isNativePlatform()) return true;
   try {
     await Filesystem.stat({ path: `tomas/${archivo}`, directory: Directory.Data });
     return true;
@@ -504,6 +556,9 @@ async function bajarToma(
   datos: Record<string, unknown>,
 ): Promise<TomaGuardada | null> {
   const archivo = String(datos.archivo);
+  /* En la web no se copian los archivos: la foto se mostrará con su enlace
+   * directo de Firebase. Así Safari no depende de IndexedDB para ver nada. */
+  if (!Capacitor.isNativePlatform()) return datosAToma(id, datos);
   try {
     const bytes = await conTiempoLimite(
       getBytes(ref(almacen, rutaArchivo(uid, archivo))),
@@ -618,4 +673,111 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
   }
 
   return { subidas, bajadas };
+}
+
+/*
+ * Diagnóstico temporal (se puede quitar cuando todo funcione): comprueba una a
+ * una las piezas que usan las fotos, sin enseñar datos privados. Sirve para
+ * saber qué falla exactamente en Safari en lugar de adivinar.
+ */
+export async function diagnosticarNube(): Promise<string[]> {
+  const lineas: string[] = [];
+  const anotar = (texto: string) => lineas.push(texto);
+  const codigo = (error: unknown): string => {
+    const datos = error as { code?: string; message?: string } | null;
+    return datos?.code ?? datos?.message ?? String(error);
+  };
+
+  const a = auth();
+  const uid = a.currentUser?.uid;
+  anotar(`Plataforma: ${Capacitor.getPlatform()}`);
+  anotar(`Cuenta: ${a.currentUser?.email ?? "sin sesión"}`);
+  anotar(`uid: ${uid ?? "—"}`);
+  if (!uid) {
+    anotar("Sin sesión no se puede comprobar la nube.");
+    return lineas;
+  }
+
+  /* 1. Preferencias: donde se guarda el nombre y la lista de fotos. */
+  try {
+    await Preferences.set({ key: "cenit:diagnostico", value: "ok" });
+    const { value } = await Preferences.get({ key: "cenit:diagnostico" });
+    anotar(`Preferencias: ${value === "ok" ? "ok" : "no lee"}`);
+  } catch (error) {
+    anotar(`Preferencias: ERROR ${codigo(error)}`);
+  }
+
+  /* 2. Lista de fotos en Firestore. */
+  let primerArchivo: string | null = null;
+  try {
+    const instantanea = await conTiempoLimite(
+      getDocs(collection(baseDatos, "usuarios", uid, "tomas")),
+      15000,
+    );
+    anotar(`Firestore tomas: ${instantanea.size}`);
+    for (const documento of instantanea.docs) {
+      const archivo = documento.data().archivo;
+      if (typeof archivo === "string") {
+        primerArchivo = archivo;
+        break;
+      }
+    }
+  } catch (error) {
+    anotar(`Firestore tomas: ERROR ${codigo(error)}`);
+  }
+
+  /* 3. Archivo de la primera foto en Storage y su enlace directo. */
+  if (primerArchivo) {
+    try {
+      const bytes = await conTiempoLimite(
+        getBytes(ref(almacen, rutaArchivo(uid, primerArchivo))),
+        20000,
+      );
+      anotar(`Storage bytes: ${bytes.byteLength} B`);
+    } catch (error) {
+      anotar(`Storage bytes: ERROR ${codigo(error)}`);
+    }
+    try {
+      const enlace = await enlaceDeToma(primerArchivo);
+      anotar(`Enlace de foto: ${enlace ? "sí" : "no"}`);
+    } catch (error) {
+      anotar(`Enlace de foto: ERROR ${codigo(error)}`);
+    }
+  } else {
+    anotar("No hay ninguna foto que probar.");
+  }
+
+  /* 4. Carpeta interna del navegador (IndexedDB). */
+  try {
+    await Filesystem.writeFile({
+      path: "diagnostico/prueba.txt",
+      data: "ok",
+      directory: Directory.Data,
+      recursive: true,
+    });
+    const leido = await Filesystem.readFile({
+      path: "diagnostico/prueba.txt",
+      directory: Directory.Data,
+    });
+    anotar(`Archivos internos: ${typeof leido.data === "string" ? "ok" : "ok (bytes)"}`);
+    await Filesystem.deleteFile({ path: "diagnostico/prueba.txt", directory: Directory.Data });
+  } catch (error) {
+    anotar(`Archivos internos: ERROR ${codigo(error)}`);
+  }
+
+  /* 5. Perfil propio y enlace del avatar. */
+  try {
+    const perfil = await conTiempoLimite(getDoc(doc(baseDatos, "perfiles", uid)), 12000);
+    anotar(`Perfil: ${perfil.exists() ? "existe" : "no existe"}`);
+  } catch (error) {
+    anotar(`Perfil: ERROR ${codigo(error)}`);
+  }
+  try {
+    const avatar = await enlaceDeAvatar();
+    anotar(`Enlace de avatar: ${avatar ? "sí" : "no"}`);
+  } catch (error) {
+    anotar(`Enlace de avatar: ERROR ${codigo(error)}`);
+  }
+
+  return lineas;
 }

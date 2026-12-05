@@ -16,6 +16,7 @@ import {
   type PreferenciasNotificaciones,
 } from "../../services/notificaciones";
 import { sincronizarPerfil } from "../../services/amigos";
+import { diagnosticarNube } from "../../services/nube";
 import {
   ETIQUETAS_SEXO,
   NOMBRE_POR_DEFECTO,
@@ -107,6 +108,8 @@ export function AjustesScreen({
   const [permisoAvisos, setPermisoAvisos] =
     useState<EstadoPermisoAvisos>("prompt");
   const [probandoAviso, setProbandoAviso] = useState(false);
+  const [diagnostico, setDiagnostico] = useState<string[]>([]);
+  const [comprobandoNube, setComprobandoNube] = useState(false);
 
   const hayAvisosLuz = (
     ["amanecer", "luzDoradaManana", "atardecer", "luzDoradaTarde"] as const
@@ -294,6 +297,20 @@ export function AjustesScreen({
       setMensaje("No se pudo mostrar el aviso de prueba");
     } finally {
       setProbandoAviso(false);
+    }
+  };
+
+  const comprobarNube = async () => {
+    if (comprobandoNube) return;
+    setComprobandoNube(true);
+    setDiagnostico(["Comprobando…"]);
+    try {
+      setDiagnostico(await diagnosticarNube());
+    } catch (error) {
+      console.error("[CENIT] no se pudo completar el diagnóstico:", error);
+      setDiagnostico([`No se pudo comprobar: ${String(error)}`]);
+    } finally {
+      setComprobandoNube(false);
     }
   };
 
@@ -830,6 +847,40 @@ export function AjustesScreen({
               Ver
             </button>
           </div>
+        </section>
+
+        <section className={styles.tarjeta} aria-label="Comprobar la nube">
+          <h2 className={styles.tituloSeccion}>Comprobar la nube</h2>
+          <p className={styles.subtituloFila}>
+            Si las fotos no aparecen, pulsa aquí y lee el resultado.
+          </p>
+          <button
+            type="button"
+            className={styles.botonGuardar}
+            onClick={() => void comprobarNube()}
+            disabled={comprobandoNube}
+          >
+            {comprobandoNube ? "Comprobando…" : "Probar conexión a la nube"}
+          </button>
+          {diagnostico.length > 0 && (
+            <pre
+              style={{
+                margin: "12px 0 0",
+                padding: "12px",
+                borderRadius: "12px",
+                background: "rgba(0, 0, 0, 0.06)",
+                color: "inherit",
+                fontFamily: "monospace",
+                fontSize: "12px",
+                lineHeight: 1.5,
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-word",
+                userSelect: "text",
+              }}
+            >
+              {diagnostico.join("\n")}
+            </pre>
+          )}
         </section>
 
         <section className={styles.tarjeta} aria-label="Prueba de bienvenida">

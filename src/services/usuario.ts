@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Preferences } from "@capacitor/preferences";
 
@@ -207,22 +208,42 @@ export async function guardarAvatar(origen: string): Promise<Usuario> {
 /* Devuelve el avatar privado listo para un <img>, o null si no hay uno propio. */
 export async function urlDeAvatar(): Promise<string | null> {
   const { avatarArchivo } = await obtenerUsuario();
-  if (!avatarArchivo) {
-    avatarEnMemoria = null;
-    return null;
+  if (avatarArchivo) {
+    try {
+      const { data } = await Filesystem.readFile({
+        path: `${CARPETA_AVATAR}/${avatarArchivo}`,
+        directory: Directory.Data,
+      });
+      avatarEnMemoria = `data:image/jpeg;base64,${data}`;
+      return avatarEnMemoria;
+    } catch (error) {
+      /* En Safari el archivo local puede haberse perdido; se intenta el enlace
+       * directo de Firebase unas líneas más abajo. En Android no se cambia. */
+      if (Capacitor.isNativePlatform()) {
+        console.error("[CENIT] no se pudo leer el avatar:", error);
+        avatarEnMemoria = null;
+        return null;
+      }
+    }
   }
-  try {
-    const { data } = await Filesystem.readFile({
-      path: `${CARPETA_AVATAR}/${avatarArchivo}`,
-      directory: Directory.Data,
-    });
-    avatarEnMemoria = `data:image/jpeg;base64,${data}`;
-    return avatarEnMemoria;
-  } catch (error) {
-    console.error("[CENIT] no se pudo leer el avatar:", error);
-    avatarEnMemoria = null;
-    return null;
+
+  /* En la web, si no hay copia local, se muestra la foto publicada con su
+   * enlace directo. Así el perfil no se queda con las iniciales. */
+  if (!Capacitor.isNativePlatform()) {
+    try {
+      const { enlaceDeAvatar } = await import("./nube");
+      const enlace = await enlaceDeAvatar();
+      if (enlace) {
+        avatarEnMemoria = enlace;
+        return enlace;
+      }
+    } catch (error) {
+      console.warn("[CENIT] no se pudo obtener el enlace del avatar:", error);
+    }
   }
+
+  avatarEnMemoria = null;
+  return null;
 }
 
 /*
