@@ -130,7 +130,13 @@ export function AjustesScreen({
 
   const cargarTomas = async () => {
     try {
-      const guardadas = await obtenerTomas();
+      /* "Fotos guardadas" es una colección voluntaria: tus propias tomas solo
+       * aparecen si las has guardado. Las copias de amigos cuentan como
+       * guardadas al añadirlas, aunque vengan de versiones anteriores. */
+      const todas = await obtenerTomas();
+      const guardadas = todas.filter(
+        (toma) => toma.guardado === true || Boolean(toma.origenCompartidaId),
+      );
       const ordenadas = [...guardadas].sort((a, b) => b.fecha.localeCompare(a.fecha));
       /* Una foto ilegible no debe ocultar el resto de la lista. */
       const resultados = await Promise.allSettled(
@@ -352,6 +358,7 @@ export function AjustesScreen({
   };
 
   const carpetaActual = carpetas.find((carpeta) => carpeta.id === carpetaActiva);
+  const idsGuardados = new Set(tomas.map((toma) => toma.id));
   const tomasVisibles =
     carpetaActiva === "todas"
       ? tomas
@@ -388,7 +395,7 @@ export function AjustesScreen({
                   className={carpetaActiva === carpeta.id ? styles.chipActivo : styles.chipCarpeta}
                   onClick={() => setCarpetaActiva(carpeta.id)}
                 >
-                  {carpeta.nombre} ({carpeta.tomas.length})
+                  {carpeta.nombre} ({carpeta.tomas.filter((id) => idsGuardados.has(id)).length})
                 </button>
                 <button
                   type="button"

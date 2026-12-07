@@ -628,6 +628,8 @@ export async function guardarFotoCompartida(toma: TomaCompartida): Promise<void>
   await actualizarDatosToma(nueva.id, {
     fecha: toma.fecha,
     origenCompartidaId: toma.id,
+    /* Las fotos de amigos sí entran en la colección voluntaria al guardarlas. */
+    guardado: true,
   });
 }
 
