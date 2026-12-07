@@ -302,6 +302,9 @@ export function datosAToma(id: string, datos: Record<string, unknown>): TomaGuar
       ? { origenCompartidaId: datos.origenCompartidaId }
       : {}),
     ...(typeof datos.urlOrigen === "string" ? { urlOrigen: datos.urlOrigen } : {}),
+    ...(typeof datos.origenAutorUid === "string"
+      ? { origenAutorUid: datos.origenAutorUid }
+      : {}),
   };
 }
 
@@ -344,6 +347,7 @@ async function escribirDocumento(uid: string, toma: TomaGuardada): Promise<void>
    * guarda aquí ningún archivo ni enlace "de los nuestros". */
   if (toma.origenCompartidaId) datos.origenCompartidaId = toma.origenCompartidaId;
   if (toma.urlOrigen) datos.urlOrigen = toma.urlOrigen;
+  if (toma.origenAutorUid) datos.origenAutorUid = toma.origenAutorUid;
 
   await setDoc(doc(baseDatos, "usuarios", uid, "tomas", toma.id), datos, {
     merge: true,
@@ -557,10 +561,66 @@ async function sincronizarCarpetas(): Promise<void> {
 }
 
 /*
+ * Una foto guardada de un amigo no es una copia independiente: sigue siendo
+ * su publicación. Si el autor la borra o deja de compartirla, desaparece también
+ * de aquí. Solo se LEE el documento ajeno; nunca se escribe en su cuenta.
+ */
+function autorDeReferencia(toma: TomaGuardada): string | null {
+  if (toma.origenAutorUid) return toma.origenAutorUid;
+  /* Las copias antiguas no guardaban el autor, pero se puede sacar del enlace. */
+  if (!toma.urlOrigen) return null;
+  try {
+    const descodificado = decodeURIComponent(toma.urlOrigen);
+    return descodificado.match(/\/usuarios\/([^/]+)\/tomas\//)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function publicacionSigueDisponible(toma: TomaGuardada): Promise<boolean> {
+  const autorUid = autorDeReferencia(toma);
+  if (!autorUid || !toma.origenCompartidaId) return true;
+  try {
+    const publicacion = await conTiempoLimite(
+      getDoc(doc(baseDatos, "usuarios", autorUid, "tomas", toma.origenCompartidaId)),
+      10000,
+    );
+    return publicacion.exists() && publicacion.data()?.compartir === true;
+  } catch (error) {
+    const codigo = (error as { code?: string } | null)?.code;
+    /* Sin red no se decide nada: se vuelve a mirar al abrir la app. */
+    if (codigo === "permission-denied" || codigo === "not-found") return false;
+    console.warn("[CENIT] no se pudo comprobar una publicación compartida:", error);
+    return true;
+  }
+}
+
+async function quitarCopiaAjena(toma: TomaGuardada): Promise<void> {
+  const uid = uidActual();
+  if (!uid) return;
+  const actuales = await obtenerTomas();
+  await Preferences.set({
+    key: clavePorCuenta("cenit:tomas"),
+    value: JSON.stringify(actuales.filter((actual) => actual.id !== toma.id)),
+  });
+  await Filesystem.deleteFile({
+    path: `tomas/${toma.archivo}`,
+    directory: Directory.Data,
+  }).catch(() => undefined);
+  await borrarReferenciaCompartida(toma);
+  /* El mapa de enlaces de origen se reconstruye con la lista ya limpia. */
+  await obtenerTomas();
+}
+
+/*
  * Sube lo que solo esta en el movil y baja lo que solo esta en la nube.
  * La copia local se conserva siempre para poder ver las fotos sin internet.
  */
-type ResultadoSincronizacion = { subidas: number; bajadas: number };
+type ResultadoSincronizacion = {
+  subidas: number;
+  bajadas: number;
+  eliminadas: number;
+};
 
 /* Evita dos sincronizaciones a la vez al abrir la app. */
 let sincronizando: Promise<ResultadoSincronizacion> | null = null;
@@ -649,23 +709,36 @@ async function leerTomasDeNube(uid: string) {
 
 async function sincronizar(): Promise<ResultadoSincronizacion> {
   const uid = uidActual();
-  if (!uid) return { subidas: 0, bajadas: 0 };
+  if (!uid) return { subidas: 0, bajadas: 0, eliminadas: 0 };
 
   const instantanea = await leerTomasDeNube(uid);
   const enNube = new Map<string, Record<string, unknown>>();
   instantanea.forEach((documento) => enNube.set(documento.id, documento.data()));
 
   const locales = await obtenerTomas();
+  /* Una copia guardada depende de la publicación original. Si su autor la
+   * borró o dejó de compartirla, se quita de aquí y de nuestra referencia. */
+  const vigentes: TomaGuardada[] = [];
+  let eliminadas = 0;
+  for (const toma of locales) {
+    if (toma.origenCompartidaId && !(await publicacionSigueDisponible(toma))) {
+      await quitarCopiaAjena(toma);
+      eliminadas += 1;
+      continue;
+    }
+    vigentes.push(toma);
+  }
+
   /* Se conservan todos los datos locales, pero solo se consideran completos
    * los que tienen su archivo. Así una lista antigua sin fotos se repara
    * bajando de nuevo los archivos que falten. */
   const conArchivo: TomaGuardada[] = [];
-  for (const toma of locales) {
+  for (const toma of vigentes) {
     /* Las copias ajenas no tienen archivo nuestro: su referencia basta. */
     if (toma.origenCompartidaId || (await existeArchivo(toma.archivo))) conArchivo.push(toma);
   }
 
-  const resultado = new Map<string, TomaGuardada>(locales.map((toma) => [toma.id, toma]));
+  const resultado = new Map<string, TomaGuardada>(vigentes.map((toma) => [toma.id, toma]));
   let subidas = 0;
   let bajadas = 0;
 
@@ -714,7 +787,7 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
     }
   }
 
-  if (subidas || bajadas) {
+  if (subidas || bajadas || eliminadas) {
     await Preferences.set({
       key: clavePorCuenta("cenit:tomas"),
       value: JSON.stringify([...resultado.values()]),
@@ -725,6 +798,7 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
     locales: conArchivo.length,
     subidas,
     bajadas,
+    eliminadas,
   });
   try {
     await conTiempoLimite(sincronizarCarpetas(), 20000);
@@ -732,7 +806,7 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
     console.warn("[CENIT] no se pudieron sincronizar las carpetas:", error);
   }
 
-  return { subidas, bajadas };
+  return { subidas, bajadas, eliminadas };
 }
 
 /*

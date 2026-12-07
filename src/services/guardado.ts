@@ -15,6 +15,8 @@ export type DatosExtraToma = {
   exif?: string | Record<string, unknown>;
   /* Enlace de una publicación de otra persona guardada solo como copia local. */
   urlOrigen?: string;
+  /* Quién publicó la foto, para comprobar si sigue disponible. */
+  origenAutorUid?: string;
 };
 
 export type Comentario = {

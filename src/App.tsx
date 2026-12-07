@@ -84,7 +84,7 @@ export default function App() {
   const sincronizarNube = useCallback(() => {
     void sincronizarConNube()
       .then((resultado) => {
-        if (resultado.bajadas > 0 || resultado.subidas > 0) {
+        if (resultado.bajadas > 0 || resultado.subidas > 0 || resultado.eliminadas > 0) {
           setVersionDatos((version) => version + 1);
         }
       })

@@ -621,6 +621,7 @@ export async function guardarFotoCompartida(toma: TomaCompartida): Promise<void>
       formato: toma.formato ?? undefined,
       exif: toma.exif ?? undefined,
       urlOrigen: toma.url,
+      origenAutorUid: toma.autorUid,
     },
     false,
   );
