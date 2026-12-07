@@ -22,7 +22,13 @@ import {
   subirAvatarPerfil,
   uidActual,
 } from "./nube";
-import { NOMBRE_POR_DEFECTO, nombreCompleto, obtenerUsuario, usuarioEnCache } from "./usuario";
+import {
+  NOMBRE_POR_DEFECTO,
+  nombreCompleto,
+  obtenerUsuario,
+  restaurarNombre,
+  usuarioEnCache,
+} from "./usuario";
 import { clavePorCuenta, uidDeCuenta } from "./cuenta";
 import {
   actualizarDatosToma,
@@ -172,22 +178,38 @@ export async function sincronizarPerfil(apodoVacioPermitido = false): Promise<vo
   let apodo = await leerApodo();
   const local = await obtenerUsuario();
   const nombreLocal = nombreCompleto(local).trim();
-  /* El nombre que la persona puso en la app manda. El de Google solo se usa
-   * cuando aquí no hay ninguno, para no publicar "Anemona Fer" como
-   * "Ana Fernández Alonso" otra vez. */
-  const nombre = (
-    nombreLocal && nombreLocal !== NOMBRE_POR_DEFECTO ? nombreLocal : (nombreActual() ?? "")
-  ).trim();
+  const nombreGoogle = (nombreActual() ?? "").trim();
+  /* El nombre que la persona puso en la app manda siempre. El de Google solo
+   * se usa como punto de partida la primera vez. */
+  const elegido = Boolean(nombreLocal) && nombreLocal !== NOMBRE_POR_DEFECTO;
+  let nombre = (elegido ? nombreLocal : nombreGoogle).trim();
+  const vieneDeGoogle =
+    !local.nombreManual &&
+    Boolean(nombreGoogle) &&
+    normalizarTexto(nombre) === normalizarTexto(nombreGoogle);
 
   /*
    * En un dispositivo nuevo el apodo local está vacío. Antes de publicar se
    * lee el de la nube: así no se borra el que ya tenía la cuenta al entrar
-   * desde otro móvil o desde Safari.
+   * desde otro móvil o desde Safari. Si el nombre viene de Google, se lee
+   * también el perfil publicado para no sobrescribir el nombre elegido.
    */
-  if (!apodo && !apodoVacioPermitido) {
-    const remoto = await leerPerfilPropio();
-    if (remoto?.apodo) {
-      apodo = await guardarApodoLocal(remoto.apodo);
+  const necesitaPerfil =
+    (!apodo && !apodoVacioPermitido) || (vieneDeGoogle && Boolean(nombreGoogle));
+  const remoto = necesitaPerfil ? await leerPerfilPropio() : null;
+
+  if (remoto?.apodo && !apodo && !apodoVacioPermitido) {
+    apodo = await guardarApodoLocal(remoto.apodo);
+  }
+
+  if (vieneDeGoogle) {
+    if (remoto?.nombre?.trim()) {
+      /* El nombre publicado en la app gana al de Google también aquí. */
+      nombre = remoto.nombre.trim();
+      await restaurarNombre(nombre, true);
+    } else if (remoto === undefined) {
+      /* No se pudo leer: no publicamos el de Google para no borrar el bueno. */
+      nombre = "";
     }
   }
 
@@ -585,14 +607,23 @@ export async function fotoCompartidaEstaGuardada(id: string): Promise<boolean> {
 export async function guardarFotoCompartida(toma: TomaCompartida): Promise<void> {
   if (await fotoCompartidaEstaGuardada(toma.id)) return;
 
-  const nueva = await guardarToma(toma.url, toma.reflexion, false, {
-    lat: toma.lat ?? undefined,
-    lon: toma.lon ?? undefined,
-    lugar: toma.lugar ?? undefined,
-    resolucion: toma.resolucion ?? undefined,
-    formato: toma.formato ?? undefined,
-    exif: toma.exif ?? undefined,
-  });
+  /* Foto ajena: se guarda solo como copia local para verla sin internet.
+   * El último parámetro evita que se suba a nuestra carpeta de la nube. */
+  const nueva = await guardarToma(
+    toma.url,
+    toma.reflexion,
+    false,
+    {
+      lat: toma.lat ?? undefined,
+      lon: toma.lon ?? undefined,
+      lugar: toma.lugar ?? undefined,
+      resolucion: toma.resolucion ?? undefined,
+      formato: toma.formato ?? undefined,
+      exif: toma.exif ?? undefined,
+      urlOrigen: toma.url,
+    },
+    false,
+  );
   await actualizarDatosToma(nueva.id, {
     fecha: toma.fecha,
     origenCompartidaId: toma.id,

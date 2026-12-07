@@ -298,6 +298,10 @@ export function datosAToma(id: string, datos: Record<string, unknown>): TomaGuar
     ...(datos.meGusta === true ? { meGusta: true } : {}),
     ...(datos.guardado === true ? { guardado: true } : {}),
     ...(Array.isArray(datos.comentarios) ? { comentarios: datos.comentarios as TomaGuardada["comentarios"] } : {}),
+    ...(typeof datos.origenCompartidaId === "string"
+      ? { origenCompartidaId: datos.origenCompartidaId }
+      : {}),
+    ...(typeof datos.urlOrigen === "string" ? { urlOrigen: datos.urlOrigen } : {}),
   };
 }
 
@@ -336,6 +340,10 @@ async function escribirDocumento(uid: string, toma: TomaGuardada): Promise<void>
     actualizado: serverTimestamp(),
   };
   if (enlace !== undefined) datos.url = enlace;
+  /* Las copias de fotos ajenas se sincronizan solo como referencia. No se
+   * guarda aquí ningún archivo ni enlace "de los nuestros". */
+  if (toma.origenCompartidaId) datos.origenCompartidaId = toma.origenCompartidaId;
+  if (toma.urlOrigen) datos.urlOrigen = toma.urlOrigen;
 
   await setDoc(doc(baseDatos, "usuarios", uid, "tomas", toma.id), datos, {
     merge: true,
@@ -381,6 +389,27 @@ export async function actualizarTomaEnNube(toma: TomaGuardada): Promise<void> {
     await escribirDocumento(uid, toma);
   } catch (error) {
     console.warn("[CENIT] no se pudo actualizar la toma en la nube:", error);
+  }
+}
+
+/* Guarda o quita únicamente la referencia a una foto que compartió un amigo.
+ * Nunca se escribe ni se borra nada en la carpeta de fotos de esa persona. */
+export async function guardarReferenciaCompartida(toma: TomaGuardada): Promise<void> {
+  const uid = uidActual();
+  if (!uid || !toma.origenCompartidaId) return;
+  await conTiempoLimite(escribirDocumento(uid, toma), 15000);
+}
+
+export async function borrarReferenciaCompartida(toma: TomaGuardada): Promise<void> {
+  const uid = uidActual();
+  if (!uid || !toma.origenCompartidaId) return;
+  try {
+    await conTiempoLimite(
+      deleteDoc(doc(baseDatos, "usuarios", uid, "tomas", toma.id)),
+      15000,
+    );
+  } catch (error) {
+    console.warn("[CENIT] no se pudo quitar la referencia compartida:", error);
   }
 }
 
@@ -568,6 +597,9 @@ async function bajarToma(
   datos: Record<string, unknown>,
 ): Promise<TomaGuardada | null> {
   const archivo = String(datos.archivo);
+  /* Una copia de otra persona no tiene archivo en nuestra nube: solo viaja
+   * su referencia, para que aparezca también en otros dispositivos. */
+  if (typeof datos.origenCompartidaId === "string") return datosAToma(id, datos);
   /* En la web no se copian los archivos: la foto se mostrará con su enlace
    * directo de Firebase. Así Safari no depende de IndexedDB para ver nada. */
   if (!Capacitor.isNativePlatform()) return datosAToma(id, datos);
@@ -629,7 +661,8 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
    * bajando de nuevo los archivos que falten. */
   const conArchivo: TomaGuardada[] = [];
   for (const toma of locales) {
-    if (await existeArchivo(toma.archivo)) conArchivo.push(toma);
+    /* Las copias ajenas no tienen archivo nuestro: su referencia basta. */
+    if (toma.origenCompartidaId || (await existeArchivo(toma.archivo))) conArchivo.push(toma);
   }
 
   const resultado = new Map<string, TomaGuardada>(locales.map((toma) => [toma.id, toma]));
@@ -637,6 +670,21 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
   let bajadas = 0;
 
   for (const toma of conArchivo) {
+    /* Nunca se sube como propia una copia guardada de otra persona. Si una
+     * versión antigua subió la imagen, se quita y queda solo la referencia. */
+    if (toma.origenCompartidaId) {
+      const remota = enNube.get(toma.id);
+      try {
+        if (remota && !remota.origenCompartidaId) await borrarTomaDeNube(toma);
+        if (!remota || !remota.origenCompartidaId) {
+          await guardarReferenciaCompartida(toma);
+          subidas += 1;
+        }
+      } catch (error) {
+        console.warn("[CENIT] no se pudo sincronizar la referencia compartida:", error);
+      }
+      continue;
+    }
     if (enNube.has(toma.id)) continue;
     try {
       await subirToma(toma);

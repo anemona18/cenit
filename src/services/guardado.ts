@@ -13,6 +13,8 @@ export type DatosExtraToma = {
   resolucion?: string;
   formato?: string;
   exif?: string | Record<string, unknown>;
+  /* Enlace de una publicación de otra persona guardada solo como copia local. */
+  urlOrigen?: string;
 };
 
 export type Comentario = {
@@ -33,10 +35,16 @@ export type TomaGuardada = {
   comentarios?: Comentario[];
   /* Si viene de Amigos, guardamos de qué publicación salió para no repetirla. */
   origenCompartidaId?: string;
+  /* Enlace de la publicación ajena. Sirve para ver la copia aunque se pierda
+   * el archivo local, sin volver a subirla nunca como si fuera nuestra. */
+  urlOrigen?: string;
 } & DatosExtraToma;
 
 const CLAVE_TOMAS = "cenit:tomas";
 const CARPETA = "tomas";
+
+/* Enlaces de fotos guardadas de otros usuarios, por nombre de archivo local. */
+const urlsOrigen = new Map<string, string>();
 
 /* Las fotos siguen en la misma carpeta del móvil, pero la lista de cada
  * cuenta se guarda aparte para que no se suban a la cuenta equivocada. */
@@ -126,7 +134,15 @@ export async function obtenerTomas(): Promise<TomaGuardada[]> {
   if (!value) return [];
   try {
     const datos: unknown = JSON.parse(value);
-    return Array.isArray(datos) ? (datos as TomaGuardada[]) : [];
+    if (!Array.isArray(datos)) return [];
+    const tomas = datos as TomaGuardada[];
+    urlsOrigen.clear();
+    for (const toma of tomas) {
+      if (toma.origenCompartidaId && toma.urlOrigen) {
+        urlsOrigen.set(toma.archivo, toma.urlOrigen);
+      }
+    }
+    return tomas;
   } catch {
     return [];
   }
@@ -141,6 +157,18 @@ export async function urlDeToma(archivo: string): Promise<string> {
     });
     return `data:image/jpeg;base64,${data}`;
   } catch (error) {
+    /* Una copia guardada de otra persona se ve con el enlace de su
+     * publicación, nunca con un archivo de nuestra carpeta. */
+    const guardadas = await obtenerTomas().catch(() => []);
+    const copia = guardadas.find((toma) => toma.archivo === archivo);
+    if (copia?.urlOrigen) return copia.urlOrigen;
+    if (copia?.origenCompartidaId) {
+      /* Las copias antiguas se subieron por error a nuestra nube. Aunque el
+       * archivo local falte, esa foto ajena no se muestra como propia. */
+      throw error;
+    }
+    const original = urlsOrigen.get(archivo);
+    if (original) return original;
     /* En Safari el almacenamiento interno puede fallar. En la web pedimos a
      * Firebase un enlace directo a la foto; Android sigue igual que siempre. */
     if (Capacitor.isNativePlatform()) throw error;
@@ -164,8 +192,17 @@ export async function actualizarDatosToma(
   tomas[indice] = actualizada;
   await Preferences.set({ key: clavePorCuenta(CLAVE_TOMAS), value: JSON.stringify(tomas) });
 
-  /* El cambio tambien se refleja en la nube. Si no hay internet, la copia
-   * local sigue siendo la correcta y se subira en la proxima sincronizacion. */
+  /* Una copia de otra persona nunca se publica como nuestra; de ella solo se
+   * actualiza la referencia para verse igual en todos los dispositivos. */
+  if (actualizada.origenCompartidaId) {
+    try {
+      const { guardarReferenciaCompartida } = await import("./nube");
+      void guardarReferenciaCompartida(actualizada);
+    } catch (error) {
+      console.warn("[CENIT] no se pudo actualizar la referencia compartida:", error);
+    }
+    return actualizada;
+  }
   try {
     const { actualizarTomaEnNube } = await import("./nube");
     void actualizarTomaEnNube(actualizada);
@@ -203,17 +240,26 @@ export async function guardarToma(
   reflexion: string,
   compartir: boolean,
   extra: DatosExtraToma = {},
+  subirNube = true,
 ): Promise<TomaGuardada> {
   const base64 = await aBase64(foto);
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const archivo = `${id}.jpg`;
 
-  await Filesystem.writeFile({
-    path: `${CARPETA}/${archivo}`,
-    data: base64,
-    directory: Directory.Data,
-    recursive: true,
-  });
+  try {
+    await Filesystem.writeFile({
+      path: `${CARPETA}/${archivo}`,
+      data: base64,
+      directory: Directory.Data,
+      recursive: true,
+    });
+  } catch (error) {
+    /* En Safari la carpeta interna puede fallar; la foto sigue a salvo en la
+     * nube y se verá con su enlace. En Android se mantiene el comportamiento
+     * de siempre: si no se puede guardar, no se da por guardada. */
+    if (Capacitor.isNativePlatform()) throw error;
+    console.warn("[CENIT] no se pudo hacer la copia local; se usará la nube:", error);
+  }
 
   const nueva: TomaGuardada = {
     id,
@@ -227,13 +273,15 @@ export async function guardarToma(
   tomas.push(nueva);
   await Preferences.set({ key: clavePorCuenta(CLAVE_TOMAS), value: JSON.stringify(tomas) });
 
-  /* La foto ya está a salvo en el móvil: la subida va en segundo plano para
-   * que el botón de Guardar responda al instante. */
-  void import("./nube")
-    .then(({ subirToma }) => subirToma(nueva, base64))
-    .catch((error) =>
-      console.warn("[CENIT] la toma se guardó en el móvil pero no se pudo subir:", error),
-    );
+  /* Solo se suben las fotos creadas por esta cuenta. Las copias de fotos de
+   * otras personas se quedan aquí, nunca en nuestra carpeta de la nube. */
+  if (subirNube && !nueva.origenCompartidaId) {
+    void import("./nube")
+      .then(({ subirToma }) => subirToma(nueva, base64))
+      .catch((error) =>
+        console.warn("[CENIT] la toma se guardó pero no se pudo subir:", error),
+      );
+  }
 
   return nueva;
 }
@@ -252,6 +300,18 @@ export async function borrarToma(id: string): Promise<void> {
     path: `${CARPETA}/${borrada.archivo}`,
     directory: Directory.Data,
   }).catch(() => undefined);
+
+  /* De una copia ajena se quita solo nuestra referencia: nunca se borra la
+   * foto del amigo ni se publica como si fuera nuestra. */
+  if (borrada.origenCompartidaId) {
+    try {
+      const { borrarReferenciaCompartida } = await import("./nube");
+      await borrarReferenciaCompartida(borrada);
+    } catch (error) {
+      console.warn("[CENIT] no se pudo quitar la referencia compartida:", error);
+    }
+    return;
+  }
 
   /* Esperamos a la nube antes de cerrar el detalle: así la publicación ya no
    * aparece para los amigos cuando la pantalla vuelve a cargar sus fotos. */
