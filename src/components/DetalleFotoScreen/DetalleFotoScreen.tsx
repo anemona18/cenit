@@ -875,7 +875,7 @@ export function DetalleFotoScreen({
                 }
                 onClick={() => void (compartida ? alternarGuardarCompartida() : alternarGuardado())}
                 aria-label={
-                  compartida && guardadaCompartida
+                  (compartida ? guardadaCompartida : Boolean(tomaActual.guardado))
                     ? "Quitar foto de mis fotos guardadas"
                     : "Guardar foto en mis fotos"
                 }
