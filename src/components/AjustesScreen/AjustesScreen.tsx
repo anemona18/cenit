@@ -204,6 +204,11 @@ export function AjustesScreen({
     try {
       await guardarDatosPersonales({ nombre, apellidos, sexo });
       setMensaje("Datos guardados");
+      /* Publicar enseguida el nombre elegido aquí, para que otro dispositivo
+       * no recupere el nombre antiguo que había en la nube. */
+      void sincronizarPerfil().catch((error) => {
+        console.warn("[CENIT] no se pudo publicar el nombre:", error);
+      });
       onGuardado();
     } catch (error) {
       console.error("[CENIT] no se pudieron guardar los datos:", error);

@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 
-import { descargarAvatarPropio, leerPerfilPropio, uidActual } from "./nube";
-import { guardarApodoLocal, leerApodo } from "./amigos";
+import { descargarAvatarPropio, leerPerfilPropio, nombreActual, uidActual } from "./nube";
+import { guardarApodoLocal, leerApodo, normalizarTexto } from "./amigos";
 import {
   NOMBRE_POR_DEFECTO,
   nombreCompleto,
@@ -22,8 +22,16 @@ export async function restaurarPerfilPropio(): Promise<void> {
 
   const usuario = await obtenerUsuario();
   const apodo = await leerApodo();
-  const nombreActualLocal = nombreCompleto(usuario).trim();
-  const faltaNombre = !nombreActualLocal || nombreActualLocal === NOMBRE_POR_DEFECTO;
+  const nombreLocal = nombreCompleto(usuario).trim();
+  const nombreGoogle = (nombreActual() ?? "").trim();
+  /* Si el nombre del dispositivo es el de ejemplo, o es el que Google puso
+   * automáticamente al entrar, no lo consideramos elegido por la persona: el
+   * nombre publicado en la app puede sustituirlo. */
+  const nombreAutomatico =
+    !usuario.nombreManual &&
+    Boolean(nombreGoogle) &&
+    normalizarTexto(nombreLocal) === normalizarTexto(nombreGoogle);
+  const faltaNombre = !nombreLocal || nombreLocal === NOMBRE_POR_DEFECTO || nombreAutomatico;
   const faltaApodo = !apodo.trim();
 
   let faltaAvatar = !usuario.avatarArchivo;
@@ -40,7 +48,11 @@ export async function restaurarPerfilPropio(): Promise<void> {
   if (!perfil) return;
 
   if (faltaNombre && perfil.nombre.trim()) {
-    await restaurarNombre(perfil.nombre);
+    const nombreNube = perfil.nombre.trim();
+    /* Si solo cambia una tilde, es el mismo nombre: no se toca. */
+    if (normalizarTexto(nombreNube) !== normalizarTexto(nombreLocal)) {
+      await restaurarNombre(nombreNube, true);
+    }
   }
   if (faltaApodo && perfil.apodo.trim()) {
     await guardarApodoLocal(perfil.apodo);

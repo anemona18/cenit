@@ -14,11 +14,25 @@ export type Usuario = {
   sexo?: Sexo;
   email?: string;
   avatarArchivo?: string;
+  /* true solo cuando la persona escribió su nombre en Ajustes. Así se puede
+   * distinguir de un nombre puesto automáticamente desde Google. */
+  nombreManual?: boolean;
 };
 
 const CLAVE_USUARIO = "cenit:usuario";
 const CARPETA_AVATAR = "avatar";
 const ARCHIVO_AVATAR = "avatar.jpg";
+
+/*
+ * En la web el almacenamiento no separa los archivos por cuenta. Para que la
+ * foto de una cuenta no se cuele en otra, cada cuenta usa su propia carpeta
+ * (por uid). En Android se mantiene la carpeta de siempre.
+ */
+function carpetaAvatar(): string {
+  if (Capacitor.isNativePlatform()) return CARPETA_AVATAR;
+  const uid = uidDeCuenta();
+  return uid ? `${CARPETA_AVATAR}/${uid}` : CARPETA_AVATAR;
+}
 
 export const NOMBRE_POR_DEFECTO = "Lucas Díaz";
 export const SEXO_POR_DEFECTO: Sexo = "prefiero-no-decirlo";
@@ -29,18 +43,29 @@ export const SEXO_POR_DEFECTO: Sexo = "prefiero-no-decirlo";
  * mientras se lee el telefono (que tarda unas decimas de segundo).
  */
 let usuarioEnMemoria: Usuario | null = null;
+let usuarioUid: string | null = null;
 let avatarEnMemoria: string | null | undefined;
+let avatarUid: string | null = null;
 
+/* Las copias en memoria son de una cuenta concreta: al cambiar de cuenta no
+ * deben reutilizarse los datos (ni el avatar) de la anterior. */
 export function usuarioEnCache(): Usuario | null {
-  return usuarioEnMemoria;
+  return usuarioUid === uidDeCuenta() ? usuarioEnMemoria : null;
 }
 
 export function avatarEnCache(): string | null | undefined {
+  return avatarUid === uidDeCuenta() ? avatarEnMemoria : undefined;
+}
+
+function recordarAvatar(valor: string | null | undefined): string | null {
+  avatarEnMemoria = valor ?? null;
+  avatarUid = uidDeCuenta();
   return avatarEnMemoria;
 }
 
 function recordarUsuario(usuario: Usuario): Usuario {
   usuarioEnMemoria = usuario;
+  usuarioUid = uidDeCuenta();
   return usuario;
 }
 
@@ -104,6 +129,7 @@ export async function obtenerUsuario(): Promise<Usuario> {
         ...(sexo ? { sexo } : {}),
         ...(texto("email") ? { email: texto("email") } : {}),
         ...(texto("avatarArchivo") ? { avatarArchivo: texto("avatarArchivo") } : {}),
+        ...(guardado.nombreManual === true ? { nombreManual: true } : {}),
       });
     }
   } catch (error) {
@@ -122,7 +148,7 @@ export function inicialesDe(nombre: string): string {
 }
 
 async function guardarUsuario(usuario: Usuario): Promise<void> {
-  usuarioEnMemoria = usuario;
+  recordarUsuario(usuario);
   await Preferences.set({ key: clavePorCuenta(CLAVE_USUARIO), value: JSON.stringify(usuario) });
 }
 
@@ -138,6 +164,7 @@ export async function guardarDatosPersonales(datos: {
     nombre: datos.nombre.trim() || NOMBRE_POR_DEFECTO,
     apellidos: datos.apellidos.trim() || undefined,
     sexo: datos.sexo,
+    nombreManual: true,
   };
   await guardarUsuario(nuevo);
   return nuevo;
@@ -172,18 +199,20 @@ export async function guardarNombreDesdeCuenta(nombre: string): Promise<Usuario>
   return nuevo;
 }
 
-/* Recupera el nombre publicado en la nube sólo si este dispositivo aún tiene
- * el nombre de ejemplo. Si la persona ya lo cambió aquí, no se toca. */
-export async function restaurarNombre(nombre: string): Promise<Usuario> {
+/* Recupera el nombre publicado en la nube. Por defecto sólo sustituye el
+ * nombre de ejemplo; con `forzar` también corrige un nombre que se había
+ * puesto automáticamente desde Google. */
+export async function restaurarNombre(nombre: string, forzar = false): Promise<Usuario> {
   const limpio = nombre.trim();
   if (!limpio) return obtenerUsuario();
   const actual = await obtenerUsuario();
-  if (nombreCompleto(actual) !== NOMBRE_POR_DEFECTO) return actual;
+  if (!forzar && nombreCompleto(actual) !== NOMBRE_POR_DEFECTO) return actual;
   const partes = limpio.split(/\s+/);
   const nuevo: Usuario = {
     ...actual,
     nombre: partes.shift() ?? limpio,
     apellidos: partes.join(" ") || undefined,
+    nombreManual: false,
   };
   await guardarUsuario(nuevo);
   return nuevo;
@@ -193,7 +222,7 @@ export async function restaurarNombre(nombre: string): Promise<Usuario> {
 export async function guardarAvatar(origen: string): Promise<Usuario> {
   const base64 = await aBase64(origen);
   await Filesystem.writeFile({
-    path: `${CARPETA_AVATAR}/${ARCHIVO_AVATAR}`,
+    path: `${carpetaAvatar()}/${ARCHIVO_AVATAR}`,
     data: base64,
     directory: Directory.Data,
     recursive: true,
@@ -211,18 +240,16 @@ export async function urlDeAvatar(): Promise<string | null> {
   if (avatarArchivo) {
     try {
       const { data } = await Filesystem.readFile({
-        path: `${CARPETA_AVATAR}/${avatarArchivo}`,
+        path: `${carpetaAvatar()}/${avatarArchivo}`,
         directory: Directory.Data,
       });
-      avatarEnMemoria = `data:image/jpeg;base64,${data}`;
-      return avatarEnMemoria;
+      return recordarAvatar(`data:image/jpeg;base64,${data}`);
     } catch (error) {
       /* En Safari el archivo local puede haberse perdido; se intenta el enlace
        * directo de Firebase unas líneas más abajo. En Android no se cambia. */
       if (Capacitor.isNativePlatform()) {
         console.error("[CENIT] no se pudo leer el avatar:", error);
-        avatarEnMemoria = null;
-        return null;
+        return recordarAvatar(null);
       }
     }
   }
@@ -233,17 +260,13 @@ export async function urlDeAvatar(): Promise<string | null> {
     try {
       const { enlaceDeAvatar } = await import("./nube");
       const enlace = await enlaceDeAvatar();
-      if (enlace) {
-        avatarEnMemoria = enlace;
-        return enlace;
-      }
+      if (enlace) return recordarAvatar(enlace);
     } catch (error) {
       console.warn("[CENIT] no se pudo obtener el enlace del avatar:", error);
     }
   }
 
-  avatarEnMemoria = null;
-  return null;
+  return recordarAvatar(null);
 }
 
 /*
@@ -258,7 +281,7 @@ export async function restaurarAvatar(base64: string): Promise<Usuario> {
   if (actual.avatarArchivo) {
     try {
       await Filesystem.readFile({
-        path: `${CARPETA_AVATAR}/${actual.avatarArchivo}`,
+        path: `${carpetaAvatar()}/${actual.avatarArchivo}`,
         directory: Directory.Data,
       });
       return actual;
@@ -268,12 +291,12 @@ export async function restaurarAvatar(base64: string): Promise<Usuario> {
   }
 
   await Filesystem.writeFile({
-    path: `${CARPETA_AVATAR}/${ARCHIVO_AVATAR}`,
+    path: `${carpetaAvatar()}/${ARCHIVO_AVATAR}`,
     data: limpio,
     directory: Directory.Data,
     recursive: true,
   });
-  avatarEnMemoria = `data:image/jpeg;base64,${limpio}`;
+  recordarAvatar(`data:image/jpeg;base64,${limpio}`);
   const nuevo: Usuario = { ...actual, avatarArchivo: ARCHIVO_AVATAR };
   await guardarUsuario(nuevo);
   return nuevo;

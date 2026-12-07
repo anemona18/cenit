@@ -22,7 +22,7 @@ import {
   subirAvatarPerfil,
   uidActual,
 } from "./nube";
-import { nombreCompleto, obtenerUsuario, usuarioEnCache } from "./usuario";
+import { NOMBRE_POR_DEFECTO, nombreCompleto, obtenerUsuario, usuarioEnCache } from "./usuario";
 import { clavePorCuenta, uidDeCuenta } from "./cuenta";
 import {
   actualizarDatosToma,
@@ -171,7 +171,13 @@ export async function sincronizarPerfil(apodoVacioPermitido = false): Promise<vo
   if (!uid) return;
   let apodo = await leerApodo();
   const local = await obtenerUsuario();
-  const nombre = (nombreActual() ?? nombreCompleto(local)).trim();
+  const nombreLocal = nombreCompleto(local).trim();
+  /* El nombre que la persona puso en la app manda. El de Google solo se usa
+   * cuando aquí no hay ninguno, para no publicar "Anemona Fer" como
+   * "Ana Fernández Alonso" otra vez. */
+  const nombre = (
+    nombreLocal && nombreLocal !== NOMBRE_POR_DEFECTO ? nombreLocal : (nombreActual() ?? "")
+  ).trim();
 
   /*
    * En un dispositivo nuevo el apodo local está vacío. Antes de publicar se

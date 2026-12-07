@@ -211,21 +211,24 @@ function rutaArchivo(uid: string, archivo: string): string {
  * Firebase un enlace directo y el <img> la carga desde ahí. Estos enlaces se
  * recuerdan en memoria para no pedirlos dos veces en la misma sesión.
  */
+/* Las claves llevan el uid: al cambiar de cuenta no se reutiliza nada de la
+ * anterior (era lo que hacía aparecer la foto de gmail en la cuenta de alumnos). */
 const enlacesTomas = new Map<string, string>();
-let enlaceAvatar: string | null = null;
-let avatarSinEnlace = false;
+let enlaceAvatar: { uid: string; url: string } | null = null;
+let avatarSinEnlace: string | null = null;
 
 export async function enlaceDeToma(archivo: string): Promise<string | null> {
   const uid = uidActual();
   if (!uid) return null;
-  const recordado = enlacesTomas.get(archivo);
+  const clave = `${uid}:${archivo}`;
+  const recordado = enlacesTomas.get(clave);
   if (recordado) return recordado;
   try {
     const url = await conTiempoLimite(
       getDownloadURL(ref(almacen, rutaArchivo(uid, archivo))),
       15000,
     );
-    enlacesTomas.set(archivo, url);
+    enlacesTomas.set(clave, url);
     return url;
   } catch (error) {
     console.warn("[CENIT] no se pudo obtener el enlace de la toma:", archivo, error);
@@ -236,18 +239,18 @@ export async function enlaceDeToma(archivo: string): Promise<string | null> {
 export async function enlaceDeAvatar(): Promise<string | null> {
   const uid = uidActual();
   if (!uid) return null;
-  if (enlaceAvatar) return enlaceAvatar;
-  if (avatarSinEnlace) return null;
+  if (enlaceAvatar?.uid === uid) return enlaceAvatar.url;
+  if (avatarSinEnlace === uid) return null;
   try {
     const url = await conTiempoLimite(
       getDownloadURL(ref(almacen, `usuarios/${uid}/perfil/avatar.jpg`)),
       15000,
     );
-    enlaceAvatar = url;
+    enlaceAvatar = { uid, url };
     return url;
   } catch (error) {
     console.warn("[CENIT] no se pudo obtener el enlace del avatar:", error);
-    avatarSinEnlace = true;
+    avatarSinEnlace = uid;
     return null;
   }
 }
@@ -401,9 +404,18 @@ export async function borrarTomaDeNube(toma: TomaGuardada): Promise<void> {
 export async function subirAvatarPerfil(): Promise<string | null> {
   const uid = uidActual();
   if (!uid) return null;
-  const dataUrl = await urlDeAvatar();
-  if (!dataUrl) return null;
-  const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+  const origenAvatar = await urlDeAvatar();
+  if (!origenAvatar) return null;
+  /* urlDeAvatar puede devolver una imagen local (data:) o un enlace de
+   * Firebase (https:). En los dos casos hay que convertirla a base64 antes de
+   * subirla; si no, se subiría el texto del enlace como si fuera la foto. */
+  let base64: string;
+  try {
+    base64 = await aBase64(origenAvatar);
+  } catch (error) {
+    console.warn("[CENIT] no se pudo leer la foto de perfil para subirla:", error);
+    return null;
+  }
   if (!base64) return null;
 
   /* Si la foto no ha cambiado, reutilizamos el enlace ya publicado: subirla
@@ -429,8 +441,8 @@ export async function subirAvatarPerfil(): Promise<string | null> {
     20000,
   );
   const url = await conTiempoLimite(getDownloadURL(ref(almacen, ruta)), 10000);
-  enlaceAvatar = url;
-  avatarSinEnlace = false;
+  enlaceAvatar = { uid, url };
+  avatarSinEnlace = null;
   await Preferences.set({ key: clave, value: JSON.stringify({ huella, url }) });
   return url;
 }
