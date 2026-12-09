@@ -601,6 +601,89 @@ export async function fotoCompartidaEstaGuardada(id: string): Promise<boolean> {
 }
 
 /**
+ * Vista de solo lectura de una copia guardada. Nunca se usa como una toma
+ * propia: conserva el autor original y no permite editar ni publicar nada.
+ */
+export function copiaGuardadaComoCompartida(toma: TomaGuardada): TomaCompartida {
+  return {
+    id: toma.origenCompartidaId ?? toma.id,
+    autorUid: toma.origenAutorUid ?? "",
+    autor: toma.origenAutorNombre ?? "Amigo",
+    autorFotoUrl: toma.origenAutorFotoUrl ?? null,
+    url: toma.urlOrigen ?? "",
+    reflexion: toma.reflexion,
+    lugar: toma.lugar ?? null,
+    fecha: toma.fecha,
+    lat: toma.lat ?? null,
+    lon: toma.lon ?? null,
+    resolucion: toma.resolucion ?? null,
+    formato: toma.formato ?? null,
+    exif: toma.exif ?? null,
+    likes: [],
+    comentarios: toma.comentarios ?? [],
+  };
+}
+
+/**
+ * Lee la publicación original para mostrar el nombre, la foto y los datos
+ * actuales de su autor. Si ya no existe o no se puede leer, se mantiene la
+ * vista local de solo lectura.
+ */
+export async function refrescarTomaCompartida(
+  toma: TomaGuardada,
+): Promise<TomaCompartida | null> {
+  const autorUid = toma.origenAutorUid;
+  const tomaId = toma.origenCompartidaId;
+  if (!autorUid || !tomaId) return null;
+  try {
+    const documento = await getDoc(
+      doc(baseDatos, "usuarios", autorUid, "tomas", tomaId),
+    );
+    if (!documento.exists()) return null;
+    const datos = documento.data();
+    if (datos.compartir !== true) return null;
+
+    let autor = toma.origenAutorNombre ?? "Amigo";
+    let autorFotoUrl = toma.origenAutorFotoUrl ?? null;
+    try {
+      const perfil = await getDoc(doc(baseDatos, "perfiles", autorUid));
+      if (perfil.exists()) {
+        const datosPerfil = perfil.data();
+        autor = texto(datosPerfil.apodo) || texto(datosPerfil.nombre) || autor;
+        const foto = datosPerfil.fotoUrl;
+        autorFotoUrl = typeof foto === "string" ? foto : null;
+      }
+    } catch (error) {
+      console.warn("[CENIT] no se pudo leer el perfil del autor:", error);
+    }
+
+    return {
+      id: tomaId,
+      autorUid,
+      autor,
+      autorFotoUrl,
+      url: texto(datos.url) || toma.urlOrigen || "",
+      reflexion: texto(datos.reflexion),
+      lugar: typeof datos.lugar === "string" ? datos.lugar : null,
+      fecha: texto(datos.fecha),
+      lat: typeof datos.lat === "number" ? datos.lat : null,
+      lon: typeof datos.lon === "number" ? datos.lon : null,
+      resolucion: typeof datos.resolucion === "string" ? datos.resolucion : null,
+      formato: typeof datos.formato === "string" ? datos.formato : null,
+      exif: datos.exif ?? null,
+      likes: listaTextos(datos.likes),
+      comentarios: [
+        ...listaComentarios(datos.comentarios),
+        ...listaComentarios(datos.comentariosAmigos),
+      ],
+    };
+  } catch (error) {
+    console.warn("[CENIT] no se pudo leer la publicación guardada:", error);
+    return null;
+  }
+}
+
+/**
  * Guarda una foto compartida en los archivos privados de la app y la añade a
  * "Tomas guardadas", para que aparezca en Ajustes como una foto más.
  */
@@ -622,6 +705,8 @@ export async function guardarFotoCompartida(toma: TomaCompartida): Promise<void>
       exif: toma.exif ?? undefined,
       urlOrigen: toma.url,
       origenAutorUid: toma.autorUid,
+      origenAutorNombre: toma.autor,
+      origenAutorFotoUrl: toma.autorFotoUrl,
     },
     false,
   );

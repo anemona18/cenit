@@ -148,7 +148,11 @@ export function PerfilScreen({
       void (async () => {
         try {
           const guardadas = await obtenerTomas();
-          const ordenadas = [...guardadas].sort((a, b) => b.fecha.localeCompare(a.fecha));
+          /* Las copias de fotos de amigos no son momentos propios: se ven en
+           * "Tomas guardadas", nunca mezcladas con mi perfil ni mi calendario. */
+          const ordenadas = guardadas
+            .filter((toma) => !toma.origenCompartidaId)
+            .sort((a, b) => b.fecha.localeCompare(a.fecha));
           /* Si una sola foto no se puede leer, las demás deben seguir
            * apareciendo. Antes un único fallo dejaba la pantalla vacía. */
           const resultados = await Promise.allSettled(

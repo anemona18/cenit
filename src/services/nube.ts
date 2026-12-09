@@ -305,6 +305,12 @@ export function datosAToma(id: string, datos: Record<string, unknown>): TomaGuar
     ...(typeof datos.origenAutorUid === "string"
       ? { origenAutorUid: datos.origenAutorUid }
       : {}),
+    ...(typeof datos.origenAutorNombre === "string"
+      ? { origenAutorNombre: datos.origenAutorNombre }
+      : {}),
+    ...(typeof datos.origenAutorFotoUrl === "string"
+      ? { origenAutorFotoUrl: datos.origenAutorFotoUrl }
+      : {}),
   };
 }
 
@@ -348,6 +354,8 @@ async function escribirDocumento(uid: string, toma: TomaGuardada): Promise<void>
   if (toma.origenCompartidaId) datos.origenCompartidaId = toma.origenCompartidaId;
   if (toma.urlOrigen) datos.urlOrigen = toma.urlOrigen;
   if (toma.origenAutorUid) datos.origenAutorUid = toma.origenAutorUid;
+  if (toma.origenAutorNombre) datos.origenAutorNombre = toma.origenAutorNombre;
+  if (toma.origenAutorFotoUrl) datos.origenAutorFotoUrl = toma.origenAutorFotoUrl;
 
   await setDoc(doc(baseDatos, "usuarios", uid, "tomas", toma.id), datos, {
     merge: true,

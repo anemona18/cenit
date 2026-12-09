@@ -28,9 +28,13 @@ import {
   sesionRecordada,
 } from "./services/auth";
 import type { TomaCompartida } from "./services/amigos";
+import {
+  copiaGuardadaComoCompartida,
+  refrescarTomaCompartida,
+  sincronizarPerfil,
+} from "./services/amigos";
 import { guardarToma, type DatosExtraToma, type TomaGuardada } from "./services/guardado";
 import { sincronizarConNube } from "./services/nube";
-import { sincronizarPerfil } from "./services/amigos";
 import { restaurarPerfilPropio } from "./services/perfil";
 import styles from "./App.module.css";
 
@@ -324,6 +328,48 @@ export default function App() {
     setScreen("detalle");
   };
 
+  /* Una copia guardada de un amigo se abre como su publicación, en solo
+   * lectura: nunca con el perfil ni los controles de la cuenta que la guardó. */
+  const abrirCopiaGuardada = (toma: TomaGuardada) => {
+    const copia = copiaGuardadaComoCompartida(toma);
+    setDetalleCompartida(copia);
+    setTomaDetalle({ ...toma, id: copia.id, compartir: true });
+    setScreen("detalle");
+    void refrescarTomaCompartida(toma)
+      .then((actual) => {
+        if (!actual) return;
+        setDetalleCompartida(actual);
+        setTomaDetalle({
+          ...toma,
+          id: actual.id,
+          reflexion: actual.reflexion,
+          fecha: actual.fecha,
+          lat: actual.lat ?? undefined,
+          lon: actual.lon ?? undefined,
+          lugar: actual.lugar ?? undefined,
+          resolucion: actual.resolucion ?? undefined,
+          formato: actual.formato ?? undefined,
+          exif: actual.exif ?? undefined,
+          compartir: true,
+        });
+      })
+      .catch((error) =>
+        console.warn("[CENIT] no se pudo actualizar la copia guardada:", error),
+      );
+  };
+
+  /* Punto único de apertura: una toma ajena nunca se abre como propia. */
+  const abrirToma = (toma: TomaGuardada, vuelveA: Screen) => {
+    setDetalleVuelveA(vuelveA);
+    if (toma.origenCompartidaId) {
+      abrirCopiaGuardada(toma);
+      return;
+    }
+    setDetalleCompartida(undefined);
+    setTomaDetalle(toma);
+    setScreen("detalle");
+  };
+
   if (entrada === "comprobando") {
     return <div className={styles.cargando} />;
   }
@@ -378,10 +424,7 @@ export default function App() {
         onTabChange={handleTab}
         foco={tomaFocoMapa}
         onAbrirToma={(toma) => {
-          setDetalleCompartida(undefined);
-          setTomaDetalle(toma);
-          setDetalleVuelveA("mapa");
-          setScreen("detalle");
+          abrirToma(toma, "mapa");
         }}
         onAbrirCompartida={(toma) => {
           setTab("mapa");
@@ -405,11 +448,8 @@ export default function App() {
           abrirFotoCompartida(toma, "amigos");
         }}
         onAbrirTomaPropia={(toma) => {
-          setDetalleCompartida(undefined);
-          setTomaDetalle(toma);
           setTab("amigos");
-          setDetalleVuelveA("amigos");
-          setScreen("detalle");
+          abrirToma(toma, "amigos");
         }}
       />
     );
@@ -419,10 +459,7 @@ export default function App() {
         activo={tab}
         onTabChange={handleTab}
         onAbrirToma={(toma) => {
-          setDetalleCompartida(undefined);
-          setTomaDetalle(toma);
-          setDetalleVuelveA("perfil");
-          setScreen("detalle");
+          abrirToma(toma, "perfil");
         }}
         onAbrirAjustes={() => {
           setAjustesEnTomas(false);
@@ -441,11 +478,8 @@ export default function App() {
         }}
         onGuardado={() => setVersionPerfil((version) => version + 1)}
         onAbrirToma={(toma) => {
-          setDetalleCompartida(undefined);
-          setTomaDetalle(toma);
-          setDetalleVuelveA("ajustes");
           setAjustesEnTomas(true);
-          setScreen("detalle");
+          abrirToma(toma, "ajustes");
         }}
         verTomasAlEntrar={ajustesEnTomas}
         onReverOnboarding={reverOnboarding}

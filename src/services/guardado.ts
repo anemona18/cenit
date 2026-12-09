@@ -17,6 +17,9 @@ export type DatosExtraToma = {
   urlOrigen?: string;
   /* Quién publicó la foto, para comprobar si sigue disponible. */
   origenAutorUid?: string;
+  /* Nombre y foto del autor original, para no mostrarla nunca como propia. */
+  origenAutorNombre?: string;
+  origenAutorFotoUrl?: string | null;
 };
 
 export type Comentario = {
@@ -244,23 +247,29 @@ export async function guardarToma(
   extra: DatosExtraToma = {},
   subirNube = true,
 ): Promise<TomaGuardada> {
-  const base64 = await aBase64(foto);
+  /* En la web (iOS/Safari) una foto de otra persona se guarda como referencia:
+   * intentar descargarla con fetch falla por CORS. En Android sí se conserva
+   * una copia local para verla sin conexión. */
+  const descargarCopia = !extra.urlOrigen || Capacitor.isNativePlatform();
+  const base64 = descargarCopia || subirNube ? await aBase64(foto) : null;
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const archivo = `${id}.jpg`;
 
-  try {
-    await Filesystem.writeFile({
-      path: `${CARPETA}/${archivo}`,
-      data: base64,
-      directory: Directory.Data,
-      recursive: true,
-    });
-  } catch (error) {
-    /* En Safari la carpeta interna puede fallar; la foto sigue a salvo en la
-     * nube y se verá con su enlace. En Android se mantiene el comportamiento
-     * de siempre: si no se puede guardar, no se da por guardada. */
-    if (Capacitor.isNativePlatform()) throw error;
-    console.warn("[CENIT] no se pudo hacer la copia local; se usará la nube:", error);
+  if (descargarCopia && base64 !== null) {
+    try {
+      await Filesystem.writeFile({
+        path: `${CARPETA}/${archivo}`,
+        data: base64,
+        directory: Directory.Data,
+        recursive: true,
+      });
+    } catch (error) {
+      /* En Safari la carpeta interna puede fallar; la foto sigue a salvo en la
+       * nube y se verá con su enlace. En Android se mantiene el comportamiento
+       * de siempre: si no se puede guardar, no se da por guardada. */
+      if (Capacitor.isNativePlatform()) throw error;
+      console.warn("[CENIT] no se pudo hacer la copia local; se usará la nube:", error);
+    }
   }
 
   const nueva: TomaGuardada = {
@@ -277,7 +286,7 @@ export async function guardarToma(
 
   /* Solo se suben las fotos creadas por esta cuenta. Las copias de fotos de
    * otras personas se quedan aquí, nunca en nuestra carpeta de la nube. */
-  if (subirNube && !nueva.origenCompartidaId) {
+  if (subirNube && !nueva.origenCompartidaId && base64 !== null) {
     void import("./nube")
       .then(({ subirToma }) => subirToma(nueva, base64))
       .catch((error) =>

@@ -218,6 +218,14 @@ export function DetalleFotoScreen({
     setConfirmandoBorrar(false);
   }, [toma, compartida]);
 
+  /* Si la publicación se refresca desde el original, su autor manda siempre. */
+  useEffect(() => {
+    if (!compartida) return;
+    setNombreUsuario(compartida.autor);
+    setAvatarUrl(compartida.autorFotoUrl);
+    setDatosListos(true);
+  }, [compartida]);
+
   /* Busca lugares reales mientras se escribe, con una pequeña espera para
    * no pedir a OpenStreetMap en cada tecla. */
   useEffect(() => {
@@ -261,6 +269,7 @@ export function DetalleFotoScreen({
 
   useEffect(() => {
     if (compartida) return;
+    if (tomaActual.origenCompartidaId) return;
     let vivo = true;
     void Promise.all([obtenerUsuario(), urlDeAvatar(), leerApodo()])
       .then(([usuario, urlAvatar, apodoLeido]) => {
@@ -297,7 +306,9 @@ export function DetalleFotoScreen({
 
   useEffect(() => {
     let vivo = true;
-    if (compartida) {
+    /* Una copia guardada tiene su propio archivo local; el enlace original
+     * es solo el respaldo. Así se puede ver aunque no haya conexión. */
+    if (compartida && !tomaActual.origenCompartidaId) {
       setUrl(compartida.url);
       return () => {
         vivo = false;
@@ -313,7 +324,7 @@ export function DetalleFotoScreen({
     return () => {
       vivo = false;
     };
-  }, [tomaActual.archivo, compartida]);
+  }, [tomaActual.archivo, tomaActual.origenCompartidaId, compartida]);
 
   useEffect(() => {
     if (!compartida) return;
