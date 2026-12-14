@@ -22,6 +22,8 @@ export type Usuario = {
 const CLAVE_USUARIO = "cenit:usuario";
 const CARPETA_AVATAR = "avatar";
 const ARCHIVO_AVATAR = "avatar.jpg";
+/* Marca de la foto elegida aquí que todavía no se ha publicado en la nube. */
+const CLAVE_AVATAR_PENDIENTE = "cenit:avatar-pendiente";
 
 /*
  * En la web el almacenamiento no separa los archivos por cuenta. Para que la
@@ -231,10 +233,45 @@ export async function guardarAvatar(origen: string): Promise<Usuario> {
   const actual = await obtenerUsuario();
   const nuevo: Usuario = { ...actual, avatarArchivo: ARCHIVO_AVATAR };
   await guardarUsuario(nuevo);
+  /* Esta foto es nueva en este dispositivo: hay que publicarla. Se marca antes
+   * de publicar para que, si falla la subida, se reintente en la siguiente
+   * sincronización y nunca se confunda con la que ya está en la nube. */
+  await Preferences.set({ key: clavePorCuenta(CLAVE_AVATAR_PENDIENTE), value: "true" });
   return nuevo;
 }
 
-/* Devuelve el avatar privado listo para un <img>, o null si no hay uno propio. */
+/*
+ * Foto elegida en este dispositivo que todavía no está publicada. Si es false,
+ * la que hay en la nube es la buena y no hay que subir nada (así una copia
+ * local antigua no pisa la foto que se cambió desde otro dispositivo).
+ */
+export async function avatarPendienteDePublicar(): Promise<boolean> {
+  const { value } = await Preferences.get({ key: clavePorCuenta(CLAVE_AVATAR_PENDIENTE) });
+  return value === "true";
+}
+
+/** La foto ya está en la nube: no hay que volver a subirla. */
+export async function marcarAvatarPublicado(): Promise<void> {
+  await Preferences.set({ key: clavePorCuenta(CLAVE_AVATAR_PENDIENTE), value: "false" });
+}
+
+/** Comprueba que la foto de perfil existe de verdad en este dispositivo. */
+export async function hayAvatarLocal(): Promise<boolean> {
+  const { avatarArchivo } = await obtenerUsuario();
+  if (!avatarArchivo) return false;
+  try {
+    await Filesystem.stat({
+      path: `${carpetaAvatar()}/${avatarArchivo}`,
+      directory: Directory.Data,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* Devuelve el avatar listo para un <img>. Nunca inventa una imagen: si no hay
+ * copia local ni foto publicada, devuelve null y la pantalla usa iniciales. */
 export async function urlDeAvatar(): Promise<string | null> {
   const { avatarArchivo } = await obtenerUsuario();
   if (avatarArchivo) {
@@ -245,25 +282,22 @@ export async function urlDeAvatar(): Promise<string | null> {
       });
       return recordarAvatar(`data:image/jpeg;base64,${data}`);
     } catch (error) {
-      /* En Safari el archivo local puede haberse perdido; se intenta el enlace
-       * directo de Firebase unas líneas más abajo. En Android no se cambia. */
-      if (Capacitor.isNativePlatform()) {
-        console.error("[CENIT] no se pudo leer el avatar:", error);
-        return recordarAvatar(null);
-      }
+      /* El archivo local puede haberse perdido (Safari al liberar espacio, o
+       * el sistema al limpiar la app). No se deja el perfil en iniciales: se
+       * usa la foto ya publicada; en el móvil el archivo se vuelve a bajar al
+       * abrir la app mediante restaurarPerfilPropio(). */
+      console.warn("[CENIT] no se pudo leer el avatar guardado:", error);
     }
   }
 
-  /* En la web, si no hay copia local, se muestra la foto publicada con su
-   * enlace directo. Así el perfil no se queda con las iniciales. */
-  if (!Capacitor.isNativePlatform()) {
-    try {
-      const { enlaceDeAvatar } = await import("./nube");
-      const enlace = await enlaceDeAvatar();
-      if (enlace) return recordarAvatar(enlace);
-    } catch (error) {
-      console.warn("[CENIT] no se pudo obtener el enlace del avatar:", error);
-    }
+  /* Sin copia local utilizable se muestra la foto publicada con su enlace
+   * directo. Las reglas de Storage permiten leer el perfil de la propia cuenta. */
+  try {
+    const { enlaceDeAvatar } = await import("./nube");
+    const enlace = await enlaceDeAvatar();
+    if (enlace) return recordarAvatar(enlace);
+  } catch (error) {
+    console.warn("[CENIT] no se pudo obtener el enlace del avatar:", error);
   }
 
   return recordarAvatar(null);

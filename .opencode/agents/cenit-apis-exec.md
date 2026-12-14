@@ -1,6 +1,6 @@
 ---
 description: Ejecuta integraciones de APIs externas de CENIT (mapa, geolocalización, meteo/sol) con fallback seguro y sin romper el flujo
-mode: subagent
+mode: all
 model: opencode/mimo-v2.6-flash-free
 permissions:
   - action: edit

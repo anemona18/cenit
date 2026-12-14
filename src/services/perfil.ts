@@ -4,6 +4,7 @@ import { descargarAvatarPropio, leerPerfilPropio, nombreActual, uidActual } from
 import { guardarApodoLocal, leerApodo, normalizarTexto } from "./amigos";
 import {
   NOMBRE_POR_DEFECTO,
+  hayAvatarLocal,
   nombreCompleto,
   obtenerUsuario,
   restaurarAvatar,
@@ -34,12 +35,15 @@ export async function restaurarPerfilPropio(): Promise<void> {
   const faltaNombre = !nombreLocal || nombreLocal === NOMBRE_POR_DEFECTO || nombreAutomatico;
   const faltaApodo = !apodo.trim();
 
-  let faltaAvatar = !usuario.avatarArchivo;
-  if (!faltaAvatar) {
-    /* La ficha puede decir que hay foto y el archivo haberse perdido. */
-    const url = await urlDeAvatar().catch(() => null);
-    faltaAvatar = !url;
-  }
+  /* La ficha puede decir que hay foto y el archivo haberse perdido: se mira el
+   * archivo de verdad. En la web no hay copia local, así que basta con que se
+   * pueda resolver el enlace publicado. */
+  const hayFotoLocal = await hayAvatarLocal();
+  const faltaAvatar = hayFotoLocal
+    ? false
+    : Capacitor.isNativePlatform()
+      ? true
+      : !(await urlDeAvatar().catch(() => null));
 
   if (!faltaNombre && !faltaApodo && !faltaAvatar) return;
 

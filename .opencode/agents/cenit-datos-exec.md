@@ -1,6 +1,6 @@
 ---
 description: Ejecuta cambios de datos/sync de CENIT (guardado local, Firebase, reglas, amigos) siguiendo un plan concreto
-mode: subagent
+mode: all
 permissions:
   - action: edit
     resource: "src/components/**"

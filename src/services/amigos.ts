@@ -19,6 +19,7 @@ import {
   datosAToma,
   leerPerfilPropio,
   nombreActual,
+  resolverFotoDePerfil,
   subirAvatarPerfil,
   uidActual,
 } from "./nube";
@@ -404,20 +405,25 @@ export async function obtenerAmigos(): Promise<Amigo[]> {
   comoB.docs.forEach(añadir);
   await Promise.all(
     [...amigos.values()].map(async (amigo) => {
+      let fotoGuardada: unknown = null;
       try {
         const perfil = await getDoc(doc(baseDatos, "perfiles", amigo.uid));
         if (perfil.exists()) {
           const datos = perfil.data();
-          const fotoUrl = datos.fotoUrl;
-          amigo.fotoUrl = typeof fotoUrl === "string" ? fotoUrl : null;
+          fotoGuardada = datos.fotoUrl;
           /* El apodo del perfil manda: el de la amistad puede ser antiguo
            * si el amigo lo cambió después de aceptar la invitación. */
           const apodoPerfil = texto(datos.apodo);
           if (apodoPerfil) amigo.apodo = apodoPerfil;
         }
       } catch (error) {
-        console.warn("[CENIT] no se pudo leer la foto del amigo:", error);
+        console.warn("[CENIT] no se pudo leer el perfil del amigo:", error);
       }
+      /* Si el perfil no tiene guardado un enlace válido, se resuelve desde la
+       * ruta conocida de su foto de perfil (las reglas de Storage permiten
+       * leerla a cualquier usuario con sesión). Así el avatar no se queda en
+       * iniciales por un dato antiguo o por un fallo anterior. */
+      amigo.fotoUrl = await resolverFotoDePerfil(amigo.uid, fotoGuardada);
     }),
   );
   return [...amigos.values()].sort((a, b) =>
@@ -456,6 +462,10 @@ export async function tomasCompartidasDe(
       autorUid: amigo.uid,
       autor,
       autorFotoUrl: amigo.fotoUrl,
+      /* El enlace de la foto ajena solo puede venir del documento compartido:
+       * las reglas de Storage dejan leer usuarios/{uid}/tomas/** únicamente a
+       * su dueño, así que el visor no puede regenerarlo. Se genera al
+       * compartir (nube.ts escribirDocumento) y se conserva si falla. */
       url: texto(datos.url),
       reflexion: texto(datos.reflexion),
       lugar: typeof datos.lugar === "string" ? datos.lugar : null,
@@ -644,18 +654,18 @@ export async function refrescarTomaCompartida(
     if (datos.compartir !== true) return null;
 
     let autor = toma.origenAutorNombre ?? "Amigo";
-    let autorFotoUrl = toma.origenAutorFotoUrl ?? null;
+    let fotoGuardada: unknown = toma.origenAutorFotoUrl ?? null;
     try {
       const perfil = await getDoc(doc(baseDatos, "perfiles", autorUid));
       if (perfil.exists()) {
         const datosPerfil = perfil.data();
         autor = texto(datosPerfil.apodo) || texto(datosPerfil.nombre) || autor;
-        const foto = datosPerfil.fotoUrl;
-        autorFotoUrl = typeof foto === "string" ? foto : null;
+        fotoGuardada = datosPerfil.fotoUrl;
       }
     } catch (error) {
       console.warn("[CENIT] no se pudo leer el perfil del autor:", error);
     }
+    const autorFotoUrl = await resolverFotoDePerfil(autorUid, fotoGuardada);
 
     return {
       id: tomaId,

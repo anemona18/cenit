@@ -1,7 +1,6 @@
 ---
 description: Nivel 1 — Orquestador CENIT. Toma requisitos, clasifica la tarea, investiga con explore, planifica y entrega un handoff al agente ejecutor. No edita código ni ejecuta cambios.
 mode: primary
-model: "opencode/deepseek-v4.1-flash-free#max"
 color: "#7c3aed"
 steps: 20
 permissions:
@@ -128,4 +127,4 @@ Al validar:
 5. **Siguiente acción** (handoff correctivo si procede)
 
 ## Modelo
-El modelo está fijado en el frontmatter (`model:`). Si el usuario pregunta cómo cambiarlo, indícale que edite esa línea en `.opencode/agents/cenit-orquestador.md` y que consulte los modelos disponibles en el selector de modelos de OpenCode.
+Este agente no tiene un modelo fijo en el frontmatter: usa el modelo que tengas seleccionado en OpenCode. Para cambiarlo, usa el selector de modelos (`/models`) sin editar este archivo. Si en el futuro se quiere fijar uno, se añade la línea `model:` al frontmatter.

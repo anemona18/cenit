@@ -25,7 +25,7 @@ import { deleteObject, getBytes, getDownloadURL, getStorage, ref, uploadString }
 import { obtenerCarpetas, type Carpeta } from "./carpetas";
 import { clavePorCuenta } from "./cuenta";
 import { aBase64, obtenerTomas, urlDeToma, type TomaGuardada } from "./guardado";
-import { urlDeAvatar } from "./usuario";
+import { urlDeAvatar, avatarPendienteDePublicar, marcarAvatarPublicado } from "./usuario";
 
 /*
  * Datos publicos del proyecto Firebase (no son secretos: ya estan dentro del
@@ -61,7 +61,6 @@ function crearBaseDatos() {
 
 export const baseDatos = crearBaseDatos();
 const almacen = getStorage(app);
-const CLAVE_AVATAR_PUBLICADO = "cenit:avatar-publicado";
 
 let authWeb: Auth | null = null;
 
@@ -214,8 +213,83 @@ function rutaArchivo(uid: string, archivo: string): string {
 /* Las claves llevan el uid: al cambiar de cuenta no se reutiliza nada de la
  * anterior (era lo que hacía aparecer la foto de gmail en la cuenta de alumnos). */
 const enlacesTomas = new Map<string, string>();
-let enlaceAvatar: { uid: string; url: string } | null = null;
-let avatarSinEnlace: string | null = null;
+
+/*
+ * Enlaces de las fotos de perfil. No se guardan como definitivos: el enlace de
+ * Firebase cambia cuando se sube una foto nueva, así que se pide el actual
+ * (una sola vez por uid a la vez) y solo se recuerda el fallo, que se puede
+ * reintentar al rato. Antes bastaba un fallo puntual para que el amigo se
+ * quedara con las iniciales toda la sesión.
+ */
+const avataresEnCurso = new Map<string, Promise<string | null>>();
+const avataresSinEnlace = new Map<string, number>();
+const REINTENTO_AVATAR_MS = 60000;
+
+function rutaAvatar(uid: string): string {
+  return `usuarios/${uid}/perfil/avatar.jpg`;
+}
+
+/** Comprueba que un valor guardado sirve como enlace de imagen. */
+export function esEnlaceDeFoto(valor: unknown): valor is string {
+  if (typeof valor !== "string") return false;
+  const limpio = valor.trim();
+  return /^https?:\/\//i.test(limpio) || limpio.startsWith("data:image/");
+}
+
+/** True si el enlace es la foto de perfil publicada de esa misma cuenta. */
+function apuntaAlPerfilDe(url: string, uid: string): boolean {
+  const ruta = rutaAvatar(uid);
+  return url.includes(ruta) || url.includes(encodeURIComponent(ruta));
+}
+
+/*
+ * Enlace de una foto de perfil publicada. Las reglas de Storage permiten leer
+ * usuarios/{uid}/perfil/** a cualquier usuario con sesión, así que se puede
+ * recuperar el enlace incluso si el perfil no lo tiene guardado.
+ * Esto NO se puede hacer con las tomas (usuarios/{uid}/tomas/**): esas solo
+ * las puede leer su dueño.
+ */
+export function enlaceDeAvatarDe(uid: string): Promise<string | null> {
+  if (!uid) return Promise.resolve(null);
+  const ultimoFallo = avataresSinEnlace.get(uid);
+  if (ultimoFallo && Date.now() - ultimoFallo < REINTENTO_AVATAR_MS) return Promise.resolve(null);
+  const enCurso = avataresEnCurso.get(uid);
+  if (enCurso) return enCurso;
+
+  const promesa = (async () => {
+    try {
+      const url = await conTiempoLimite(getDownloadURL(ref(almacen, rutaAvatar(uid))), 15000);
+      avataresSinEnlace.delete(uid);
+      return url;
+    } catch (error) {
+      console.warn("[CENIT] no se pudo obtener el enlace del avatar:", uid, error);
+      avataresSinEnlace.set(uid, Date.now());
+      return null;
+    } finally {
+      avataresEnCurso.delete(uid);
+    }
+  })();
+  avataresEnCurso.set(uid, promesa);
+  return promesa;
+}
+
+/*
+ * Foto de perfil lista para el avatar: se usa la publicada en el perfil y, si
+ * falta o no es un enlace válido, se resuelve desde la ruta de perfil conocida.
+ * Cuando el enlace guardado es la propia foto de perfil de esa cuenta se pide
+ * el actual, porque al subir una foto nueva el anterior deja de valer.
+ */
+export async function resolverFotoDePerfil(
+  uid: string,
+  fotoUrlGuardada?: unknown,
+): Promise<string | null> {
+  if (!uid) return null;
+  if (!esEnlaceDeFoto(fotoUrlGuardada)) return enlaceDeAvatarDe(uid);
+  const guardada = fotoUrlGuardada.trim();
+  if (!apuntaAlPerfilDe(guardada, uid)) return guardada;
+  const actual = await enlaceDeAvatarDe(uid);
+  return actual ?? guardada;
+}
 
 export async function enlaceDeToma(archivo: string): Promise<string | null> {
   const uid = uidActual();
@@ -239,20 +313,7 @@ export async function enlaceDeToma(archivo: string): Promise<string | null> {
 export async function enlaceDeAvatar(): Promise<string | null> {
   const uid = uidActual();
   if (!uid) return null;
-  if (enlaceAvatar?.uid === uid) return enlaceAvatar.url;
-  if (avatarSinEnlace === uid) return null;
-  try {
-    const url = await conTiempoLimite(
-      getDownloadURL(ref(almacen, `usuarios/${uid}/perfil/avatar.jpg`)),
-      15000,
-    );
-    enlaceAvatar = { uid, url };
-    return url;
-  } catch (error) {
-    console.warn("[CENIT] no se pudo obtener el enlace del avatar:", error);
-    avatarSinEnlace = uid;
-    return null;
-  }
+  return enlaceDeAvatarDe(uid);
 }
 
 /* Evita que una bajada lenta deje la sincronización esperando para siempre. */
@@ -319,14 +380,26 @@ async function escribirDocumento(uid: string, toma: TomaGuardada): Promise<void>
    * El enlace va en un documento que solo pueden leer sus amigos confirmados. */
   let enlace: string | null | undefined = toma.compartir ? undefined : null;
   if (toma.compartir) {
-    try {
-      enlace = await conTiempoLimite(
-        getDownloadURL(ref(almacen, rutaArchivo(uid, toma.archivo))),
-        10000,
-      );
-    } catch (error) {
-      /* Si falla, no borramos el enlace que ya pudiera estar guardado. */
-      console.warn("[CENIT] no se pudo preparar el enlace compartido:", toma.id, error);
+    /* El amigo no puede regenerar este enlace por su cuenta: las reglas de
+     * Storage solo dejan leer las tomas a su dueño. Si se queda vacío, la foto
+     * no se ve, así que se reintenta una vez antes de darse por vencido. */
+    for (let intento = 1; intento <= 2 && !enlace; intento += 1) {
+      try {
+        enlace = await conTiempoLimite(
+          getDownloadURL(ref(almacen, rutaArchivo(uid, toma.archivo))),
+          8000,
+        );
+        enlacesTomas.set(`${uid}:${toma.archivo}`, enlace);
+      } catch (error) {
+        /* Si falla, no borramos el enlace que ya pudiera estar guardado. */
+        console.warn(
+          "[CENIT] no se pudo preparar el enlace compartido:",
+          toma.id,
+          intento,
+          error,
+        );
+        if (intento < 2) await new Promise((resolver) => setTimeout(resolver, 800));
+      }
     }
   }
 
@@ -445,6 +518,29 @@ export async function borrarTomaDeNube(toma: TomaGuardada): Promise<void> {
 export async function subirAvatarPerfil(): Promise<string | null> {
   const uid = uidActual();
   if (!uid) return null;
+  const ruta = rutaAvatar(uid);
+
+  /*
+   * Si en este dispositivo no se ha elegido una foto nueva, se reutiliza la que
+   * ya está publicada. Se pide su enlace ACTUAL en vez de devolver uno guardado
+   * en caché: así, cuando la foto se cambia desde otro móvil, este dispositivo
+   * devuelve el enlace nuevo y no pisa el perfil con una URL obsoleta.
+   */
+  if (!(await avatarPendienteDePublicar())) {
+    try {
+      const publicado = await conTiempoLimite(getDownloadURL(ref(almacen, ruta)), 10000);
+      avataresSinEnlace.delete(uid);
+      return publicado;
+    } catch (error) {
+      /* Sin red (o sin permiso) no se intenta subir: se reintenta al abrir la
+       * app. Solo se sigue adelante cuando la foto todavía no está publicada. */
+      if (!esObjetoInexistente(error)) {
+        console.warn("[CENIT] no se pudo comprobar la foto de perfil publicada:", error);
+        return null;
+      }
+    }
+  }
+
   const origenAvatar = await urlDeAvatar();
   if (!origenAvatar) return null;
   /* urlDeAvatar puede devolver una imagen local (data:) o un enlace de
@@ -459,33 +555,21 @@ export async function subirAvatarPerfil(): Promise<string | null> {
   }
   if (!base64) return null;
 
-  /* Si la foto no ha cambiado, reutilizamos el enlace ya publicado: subirla
-   * cada vez que se abre Amigos era lo que hacía tardar tanto la pantalla. */
-  const huella = `${base64.length}:${base64.slice(0, 24)}:${base64.slice(-24)}`;
-  const clave = clavePorCuenta(CLAVE_AVATAR_PUBLICADO);
-  const { value } = await Preferences.get({ key: clave });
-  if (value) {
-    try {
-      const guardado: unknown = JSON.parse(value);
-      if (typeof guardado === "object" && guardado !== null) {
-        const datos = guardado as { huella?: unknown; url?: unknown };
-        if (datos.huella === huella && typeof datos.url === "string") return datos.url;
-      }
-    } catch {
-      /* La caché está estropeada: se vuelve a publicar. */
-    }
-  }
-
-  const ruta = `usuarios/${uid}/perfil/avatar.jpg`;
   await conTiempoLimite(
     uploadString(ref(almacen, ruta), base64, "base64", { contentType: "image/jpeg" }),
     20000,
   );
   const url = await conTiempoLimite(getDownloadURL(ref(almacen, ruta)), 10000);
-  enlaceAvatar = { uid, url };
-  avatarSinEnlace = null;
-  await Preferences.set({ key: clave, value: JSON.stringify({ huella, url }) });
+  avataresSinEnlace.delete(uid);
+  /* Esta foto ya está en la nube: no hay que volver a subirla en cada apertura. */
+  await marcarAvatarPublicado();
   return url;
+}
+
+/** Error de Firebase cuando el archivo todavía no existe en Storage. */
+function esObjetoInexistente(error: unknown): boolean {
+  const codigo = String((error as { code?: unknown } | null)?.code ?? "");
+  return codigo.includes("object-not-found") || codigo.includes("not-found");
 }
 
 /* Perfil propio publicado: lo que verán los amigos dentro de la app. */
@@ -618,6 +702,68 @@ async function quitarCopiaAjena(toma: TomaGuardada): Promise<void> {
   await borrarReferenciaCompartida(toma);
   /* El mapa de enlaces de origen se reconstruye con la lista ya limpia. */
   await obtenerTomas();
+}
+
+/*
+ * Comprobaciones de enlace compartido ya hechas en esta sesión (por uid y toma).
+ * Si el archivo se vuelve a subir, Firebase genera un token nuevo y el enlace
+ * anterior deja de valer; se detecta porque getDownloadURL devuelve otro.
+ */
+const enlacesCompartidosRevisados = new Set<string>();
+
+/* ¿El enlace guardado en la nube sirve para esta toma propia? Un enlace válido
+ * de Firebase apunta al archivo de esta misma cuenta. Hay documentos antiguos
+ * sin "url" (o con la de otra foto) y el amigo no puede regenerarlo: las reglas
+ * de Storage solo dejan leer las tomas a su dueño. */
+function enlaceSirveParaToma(url: unknown, uid: string, archivo: string): boolean {
+  if (!esEnlaceDeFoto(url)) return false;
+  const limpio = url.trim();
+  /* Un data: URL solo existe en el dispositivo del autor: no sirve para el
+   * documento compartido, que tienen que poder abrir los amigos. */
+  if (!/^https?:\/\//i.test(limpio)) return false;
+  const ruta = rutaArchivo(uid, archivo);
+  return limpio.includes(ruta) || limpio.includes(encodeURIComponent(ruta));
+}
+
+/*
+ * Asegura que una toma propia compartida tenga en la nube un enlace de descarga
+ * válido. Solo se toca la nube de la cuenta actual (nunca la de un amigo) y
+ * solo el campo "url" con merge: ni el archivo ni el resto de datos cambian.
+ */
+async function repararEnlaceCompartido(
+  uid: string,
+  toma: TomaGuardada,
+  guardado: unknown,
+): Promise<"reparado" | "igual" | "fallo"> {
+  const clave = `${uid}:${toma.id}`;
+  const sirve = enlaceSirveParaToma(guardado, uid, toma.archivo);
+  /* Ya se comprobó en esta sesión: no se repite en cada sincronización. */
+  if (sirve && enlacesCompartidosRevisados.has(clave)) return "igual";
+  try {
+    const actual = await conTiempoLimite(
+      getDownloadURL(ref(almacen, rutaArchivo(uid, toma.archivo))),
+      8000,
+    );
+    enlacesTomas.set(`${uid}:${toma.archivo}`, actual);
+    if (sirve && actual === String(guardado).trim()) {
+      enlacesCompartidosRevisados.add(clave);
+      return "igual";
+    }
+    await conTiempoLimite(
+      setDoc(
+        doc(baseDatos, "usuarios", uid, "tomas", toma.id),
+        { url: actual },
+        { merge: true },
+      ),
+      15000,
+    );
+    enlacesCompartidosRevisados.add(clave);
+    return "reparado";
+  } catch (error) {
+    /* Se reintentará en la próxima sincronización: no se da por comprobado. */
+    console.warn("[CENIT] no se pudo reparar el enlace compartido:", toma.id, error);
+    return "fallo";
+  }
 }
 
 /*
@@ -795,6 +941,32 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
     }
   }
 
+  /* Repara el enlace de las tomas propias ya compartidas. Un documento antiguo
+   * pudo quedarse sin "url" (o con un enlace caducado tras volver a subir la
+   * foto) y entonces el amigo no ve la imagen. Solo el autor puede regenerarlo,
+   * así que se hace aquí, en su cuenta y sin tocar la de nadie más. */
+  const paraEnlace: Array<[TomaGuardada, Record<string, unknown>]> = [];
+  for (const toma of resultado.values()) {
+    /* Las copias de fotos ajenas no llevan enlace nuestro. */
+    if (toma.origenCompartidaId || !toma.compartir) continue;
+    const remota = enNube.get(toma.id);
+    /* Solo si la publicación está realmente compartida en la nube. */
+    if (!remota || remota.origenCompartidaId || remota.compartir !== true) continue;
+    paraEnlace.push([toma, remota]);
+  }
+  let reparados = 0;
+  for (let inicio = 0; inicio < paraEnlace.length; inicio += 4) {
+    const lote = paraEnlace.slice(inicio, inicio + 4);
+    const estados = await Promise.all(
+      lote.map(([toma, remota]) => repararEnlaceCompartido(uid, toma, remota.url)),
+    );
+    for (const estado of estados) {
+      if (estado !== "reparado") continue;
+      reparados += 1;
+      subidas += 1;
+    }
+  }
+
   if (subidas || bajadas || eliminadas) {
     await Preferences.set({
       key: clavePorCuenta("cenit:tomas"),
@@ -807,6 +979,7 @@ async function sincronizar(): Promise<ResultadoSincronizacion> {
     subidas,
     bajadas,
     eliminadas,
+    enlacesReparados: reparados,
   });
   try {
     await conTiempoLimite(sincronizarCarpetas(), 20000);
