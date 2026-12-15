@@ -574,6 +574,30 @@ export async function actividadEnMisFotos(): Promise<ActividadItem[]> {
   return resultados;
 }
 
+export type InteraccionesToma = {
+  likes: string[];
+  comentariosAmigos: Comentario[];
+};
+
+/** Likes y comentarios que han dejado tus amigos en una foto tuya. */
+export async function interaccionesDeMiToma(tomaId: string): Promise<InteraccionesToma> {
+  const vacio: InteraccionesToma = { likes: [], comentariosAmigos: [] };
+  const uid = uidActual();
+  if (!uid || !tomaId) return vacio;
+  try {
+    const instantanea = await getDoc(doc(baseDatos, "usuarios", uid, "tomas", tomaId));
+    if (!instantanea.exists()) return vacio;
+    const datos = instantanea.data();
+    return {
+      likes: listaTextos(datos.likes).filter((autorUid) => autorUid !== uid),
+      comentariosAmigos: listaComentarios(datos.comentariosAmigos),
+    };
+  } catch (error) {
+    console.warn("[CENIT] no se pudieron leer las interacciones de la foto:", error);
+    return vacio;
+  }
+}
+
 /** Botón real de "me gusta": guarda o quita tu uid en Firebase. */
 export async function alternarMeGusta(toma: TomaCompartida): Promise<boolean> {
   const uid = uidActual();

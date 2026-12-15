@@ -56,6 +56,8 @@ type DetalleFotoScreenProps = {
   onLugarActualizado: () => void;
   /* Foto compartida por un amigo: se muestra en solo lectura con sus datos. */
   compartida?: TomaCompartida;
+  /* Interacciones que han dejado tus amigos en esta foto tuya. */
+  interacciones?: { likes: string[]; comentariosAmigos: Comentario[] };
 };
 
 type Exif = Record<string, unknown>;
@@ -161,9 +163,11 @@ export function DetalleFotoScreen({
   onAbrirMapa,
   onLugarActualizado,
   compartida,
+  interacciones,
 }: DetalleFotoScreenProps): ReactNode {
   const [tomaActual, setTomaActual] = useState(toma);
   const [compartidaActual, setCompartidaActual] = useState(compartida);
+  const [interaccionesActuales, setInteraccionesActuales] = useState(interacciones);
   const [guardadaCompartida, setGuardadaCompartida] = useState(false);
   const [url, setUrl] = useState("");
   const [editando, setEditando] = useState(false);
@@ -217,6 +221,12 @@ export function DetalleFotoScreen({
     setEsHorizontal(false);
     setConfirmandoBorrar(false);
   }, [toma, compartida]);
+
+  /* Las interacciones llegan de la nube un poco después de abrir el detalle:
+   * se copian a su estado sin reiniciar el resto de la pantalla. */
+  useEffect(() => {
+    setInteraccionesActuales(interacciones);
+  }, [interacciones]);
 
   /* Si la publicación se refresca desde el original, su autor manda siempre. */
   useEffect(() => {
@@ -529,6 +539,16 @@ export function DetalleFotoScreen({
     }
   };
 
+  const comentariosPropios = tomaActual.comentarios ?? [];
+  const comentariosDeAmigos = interaccionesActuales?.comentariosAmigos ?? [];
+  const totalLikes = (tomaActual.meGusta ? 1 : 0) + (interaccionesActuales?.likes.length ?? 0);
+  const comentariosVisibles = [
+    ...comentariosPropios.map((comentario) => ({ comentario, deAmigo: false })),
+    ...comentariosDeAmigos.map((comentario) => ({ comentario, deAmigo: true })),
+  ].sort((a, b) => a.comentario.fecha.localeCompare(b.comentario.fecha));
+  const comentariosAMostrar = compartidaActual
+    ? compartidaActual.comentarios.map((comentario) => ({ comentario, deAmigo: true }))
+    : comentariosVisibles;
   const meGustaCompartida = Boolean(
     compartidaActual && uidActual() && compartidaActual.likes.includes(uidActual() ?? ""),
   );
@@ -853,11 +873,7 @@ export function DetalleFotoScreen({
                   aria-hidden="true"
                 />
                 <span>
-                  {compartidaActual
-                    ? compartidaActual.likes.length
-                    : tomaActual.meGusta
-                      ? 1
-                      : 0}
+                  {compartidaActual ? compartidaActual.likes.length : totalLikes}
                 </span>
               </button>
               <button
@@ -869,7 +885,7 @@ export function DetalleFotoScreen({
                 <span>
                   {compartidaActual
                     ? compartidaActual.comentarios.length
-                    : (tomaActual.comentarios?.length ?? 0)}
+                    : comentariosVisibles.length}
                 </span>
               </button>
               <button
@@ -954,12 +970,11 @@ export function DetalleFotoScreen({
               <img src={comentarioIcono} alt="" aria-hidden="true" />
               Comentarios
             </h2>
-            {(compartidaActual?.comentarios ?? tomaActual.comentarios ?? []).length > 0 ? (
+            {comentariosAMostrar.length > 0 ? (
               <div className={styles.listaComentarios}>
-                {(compartidaActual?.comentarios ?? tomaActual.comentarios ?? []).map(
-                  (comentario) => (
+                {comentariosAMostrar.map(({ comentario, deAmigo }) => (
                   <article className={styles.comentario} key={comentario.id}>
-                    {!compartida && avatarUrl ? (
+                    {!deAmigo && !compartida && avatarUrl ? (
                       <img
                         className={`${styles.avatarComentario} ${styles.circuloFoto}`}
                         src={avatarUrl}
@@ -967,7 +982,7 @@ export function DetalleFotoScreen({
                       />
                     ) : (
                       <span className={styles.avatarComentario}>
-                        {compartida ? inicialesDe(autorComentario(comentario.autor, apodo)) : "TÚ"}
+                        {deAmigo || compartida ? inicialesDe(autorComentario(comentario.autor, apodo)) : "TÚ"}
                       </span>
                     )}
                     <div>

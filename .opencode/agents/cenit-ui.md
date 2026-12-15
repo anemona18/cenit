@@ -1,7 +1,6 @@
 ---
 description: Nivel 2 — Ejecutor UI/UX de CENIT. Traduce Figma a React + CSS Modules con accesibilidad AA. No lee código de la app, no toca services/, firebase/ ni android/ y no modifica Figma.
 mode: all
-model: "opencode/muse-ember-1.1-free"
 color: "#0ea5e9"
 steps: 30
 permissions:

@@ -27,9 +27,10 @@ import {
   obtenerSesion,
   sesionRecordada,
 } from "./services/auth";
-import type { TomaCompartida } from "./services/amigos";
+import type { InteraccionesToma, TomaCompartida } from "./services/amigos";
 import {
   copiaGuardadaComoCompartida,
+  interaccionesDeMiToma,
   refrescarTomaCompartida,
   sincronizarPerfil,
 } from "./services/amigos";
@@ -75,12 +76,18 @@ export default function App() {
   const [versionDatos, setVersionDatos] = useState(0);
   const [tomaDetalle, setTomaDetalle] = useState<TomaGuardada | null>(null);
   const [detalleCompartida, setDetalleCompartida] = useState<TomaCompartida | undefined>(undefined);
+  const [detalleInteracciones, setDetalleInteracciones] = useState<InteraccionesToma | undefined>(
+    undefined,
+  );
   const [tomaFocoMapa, setTomaFocoMapa] = useState<FocoMapa | null>(null);
   const [detalleVuelveA, setDetalleVuelveA] = useState<Screen>("perfil");
   const [ajustesEnTomas, setAjustesEnTomas] = useState(false);
   const [entrada, setEntrada] = useState<Entrada>("comprobando");
   const guardandoRef = useRef(false);
   const volverRef = useRef<() => void>(() => {});
+  /* Identifica qué foto tiene el detalle abierto ahora mismo, para descartar
+   * respuestas de interacciones que lleguen tarde de una foto anterior. */
+  const detalleIdRef = useRef<string | null>(null);
 
   /* La nube puede traer fotos nuevas (por ejemplo, al entrar desde otro
    * dispositivo). Al terminar, subimos la versión de datos para que las
@@ -310,6 +317,9 @@ export default function App() {
   }, []);
 
   const abrirFotoCompartida = (toma: TomaCompartida, vuelveA: Screen) => {
+    /* Foto ajena: no hay interacciones propias que leer. */
+    setDetalleInteracciones(undefined);
+    detalleIdRef.current = toma.id;
     setDetalleCompartida(toma);
     setTomaDetalle({
       id: toma.id,
@@ -331,6 +341,9 @@ export default function App() {
   /* Una copia guardada de un amigo se abre como su publicación, en solo
    * lectura: nunca con el perfil ni los controles de la cuenta que la guardó. */
   const abrirCopiaGuardada = (toma: TomaGuardada) => {
+    /* Copia de amigo: solo lectura, sin interacciones propias. */
+    setDetalleInteracciones(undefined);
+    detalleIdRef.current = null;
     const copia = copiaGuardadaComoCompartida(toma);
     setDetalleCompartida(copia);
     setTomaDetalle({ ...toma, id: copia.id, compartir: true });
@@ -368,6 +381,18 @@ export default function App() {
     setDetalleCompartida(undefined);
     setTomaDetalle(toma);
     setScreen("detalle");
+    /* Solo una foto propia lee sus interacciones (likes y comentarios de amigos).
+     * Se guarda el id pedido para ignorar respuestas que lleguen tarde de otra foto. */
+    setDetalleInteracciones(undefined);
+    detalleIdRef.current = toma.id;
+    const idPedido = toma.id;
+    void interaccionesDeMiToma(idPedido)
+      .then((interacciones) => {
+        if (detalleIdRef.current === idPedido) setDetalleInteracciones(interacciones);
+      })
+      .catch((error) =>
+        console.warn("[CENIT] no se pudieron leer las interacciones de la foto:", error),
+      );
   };
 
   if (entrada === "comprobando") {
@@ -497,6 +522,7 @@ export default function App() {
         onAbrirMapa={abrirMapaDesdeDetalle}
         onLugarActualizado={() => setVersionPerfil((version) => version + 1)}
         compartida={detalleCompartida}
+        interacciones={detalleInteracciones}
       />
     );
   } else if (screen === "camara") {
