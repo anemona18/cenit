@@ -635,8 +635,19 @@
 }
 
 .navWrapper {
-  position: absolute;
-  right: 0;
+  position: fixed;
   bottom: 0;
-  left: 0;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--screen-width);
+  display: flex;
+  justify-content: center;
+  padding-bottom: 8px;
+  pointer-events: none;
+}
+
+.navWrapper > * {
+  pointer-events: auto;
 }
