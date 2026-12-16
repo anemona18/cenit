@@ -12,6 +12,7 @@ import {
   fotoCompartidaEstaGuardada,
   guardarFotoCompartida,
   leerApodo,
+  obtenerEstadoNotificacionesSociales,
   quitarFotoCompartida,
   type TomaCompartida,
 } from "../../services/amigos";
@@ -195,6 +196,12 @@ export function DetalleFotoScreen({
   const [datosListos, setDatosListos] = useState(
     () => Boolean(compartida) || (usuarioEnCache() !== null && avatarEnCache() !== undefined),
   );
+  const [amigosConNovedad, setAmigosConNovedad] = useState(false);
+  useEffect(() => {
+    void obtenerEstadoNotificacionesSociales()
+      .then((e) => setAmigosConNovedad(e.totalNovedadesMenu > 0))
+      .catch(() => undefined);
+  }, []);
   const reflexionRef = useRef<HTMLTextAreaElement | null>(null);
   const pantallaRef = useRef<HTMLElement | null>(null);
   const comentariosRef = useRef<HTMLElement | null>(null);
@@ -1085,7 +1092,7 @@ export function DetalleFotoScreen({
       )}
 
       <div className={styles.navWrapper}>
-        <BottomNav active={activo} onChange={onTabChange} />
+        <BottomNav active={activo} onChange={onTabChange} amigosConNovedad={amigosConNovedad} />
       </div>
     </main>
   );

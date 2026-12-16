@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { BottomNav, type TabId } from "../BottomNav/BottomNav";
-import { guardarApodo, leerApodo } from "../../services/amigos";
+import { guardarApodo, leerApodo, obtenerEstadoNotificacionesSociales } from "../../services/amigos";
 import { obtenerTomas, urlDeToma, type TomaGuardada } from "../../services/guardado";
 import {
   NOMBRE_POR_DEFECTO,
@@ -101,6 +101,12 @@ export function PerfilScreen({
     const hoy = new Date();
     return new Date(hoy.getFullYear(), hoy.getMonth(), 1);
   });
+  const [amigosConNovedad, setAmigosConNovedad] = useState(false);
+  useEffect(() => {
+    void obtenerEstadoNotificacionesSociales()
+      .then((e) => setAmigosConNovedad(e.totalNovedadesMenu > 0))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let vivo = true;
@@ -383,7 +389,7 @@ export function PerfilScreen({
       </div>
 
       <div className={styles.navWrapper}>
-        <BottomNav active={activo} onChange={onTabChange} />
+        <BottomNav active={activo} onChange={onTabChange} amigosConNovedad={amigosConNovedad} />
       </div>
     </main>
   );

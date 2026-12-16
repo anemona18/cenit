@@ -11,6 +11,7 @@ import {
   apodoEnCache,
   leerApodo,
   obtenerAmigos,
+  obtenerEstadoNotificacionesSociales,
   tomasCompartidasDe,
   type TomaCompartida,
 } from "../../services/amigos";
@@ -140,6 +141,12 @@ export function HomeScreen({
   const [candidatosLugares, setCandidatosLugares] = useState<CandidatoLugar[]>([]);
   const [posicion, setPosicion] = useState<{ lat: number; lon: number } | null>(null);
   const [estadoUbicacion, setEstadoUbicacion] = useState<"ubicando" | "con" | "sin">("ubicando");
+  const [amigosConNovedad, setAmigosConNovedad] = useState(false);
+  useEffect(() => {
+    void obtenerEstadoNotificacionesSociales()
+      .then((e) => setAmigosConNovedad(e.totalNovedadesMenu > 0))
+      .catch(() => undefined);
+  }, []);
 
   /* Evita actualizar la pantalla si la persona ya se ha ido a otra pestaña. */
   const montadoRef = useRef(true);
@@ -726,7 +733,7 @@ export function HomeScreen({
       {notificacion && <NotificationOverlay onClose={onNotificacionCerrar} />}
 
       <div className={styles.navWrapper}>
-        <BottomNav active={active} onChange={onTabChange} />
+        <BottomNav active={active} onChange={onTabChange} amigosConNovedad={amigosConNovedad} />
       </div>
     </main>
   );

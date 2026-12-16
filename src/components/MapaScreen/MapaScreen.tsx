@@ -22,6 +22,7 @@ import {
   apodoEnCache,
   leerApodo,
   obtenerAmigos,
+  obtenerEstadoNotificacionesSociales,
   tomasCompartidasDe,
   type TomaCompartida,
 } from "../../services/amigos";
@@ -542,6 +543,12 @@ export function MapaScreen({
   const [ahoraReal, setAhoraReal] = useState(() => new Date());
   /* null = sigue la hora real; un número = hora elegida en la barra. */
   const [minutoElegido, setMinutoElegido] = useState<number | null>(null);
+  const [amigosConNovedad, setAmigosConNovedad] = useState(false);
+  useEffect(() => {
+    void obtenerEstadoNotificacionesSociales()
+      .then((e) => setAmigosConNovedad(e.totalNovedadesMenu > 0))
+      .catch(() => undefined);
+  }, []);
   const guiaAbiertaRef = useRef(false);
   guiaAbiertaRef.current = guiaSolAbierta;
 
@@ -1350,7 +1357,7 @@ export function MapaScreen({
       </div>
 
       <div className={styles.navWrapper}>
-        <BottomNav active={active} onChange={onTabChange} />
+        <BottomNav active={active} onChange={onTabChange} amigosConNovedad={amigosConNovedad} />
       </div>
     </main>
   );

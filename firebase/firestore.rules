@@ -29,7 +29,8 @@ service cloud.firestore {
         (resource == null ||
          request.auth.uid == resource.data.deUid ||
          request.auth.uid == resource.data.paraUid);
-      allow list: if request.auth != null && request.auth.uid == resource.data.paraUid;
+      allow list: if request.auth != null &&
+        (request.auth.uid == resource.data.paraUid || request.auth.uid == resource.data.deUid);
       allow create: if request.auth != null &&
         request.auth.uid == request.resource.data.deUid &&
         request.resource.data.paraUid != request.auth.uid &&

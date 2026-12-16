@@ -19,6 +19,24 @@ permissions:
   - action: read
     resource: "src/App.module.css"
     effect: allow
+  - action: read
+    resource: "src/components/AmigosScreen/AmigosScreen.module.css"
+    effect: allow
+  - action: read
+    resource: "src/components/HomeScreen/HomeScreen.tsx"
+    effect: allow
+  - action: read
+    resource: "src/components/MapaScreen/MapaScreen.tsx"
+    effect: allow
+  - action: read
+    resource: "src/components/ReflectionScreen/ReflectionScreen.tsx"
+    effect: allow
+  - action: read
+    resource: "src/components/PerfilScreen/PerfilScreen.tsx"
+    effect: allow
+  - action: read
+    resource: "src/components/DetalleFotoScreen/DetalleFotoScreen.tsx"
+    effect: allow
   - action: glob
     resource: "*"
     effect: deny
@@ -80,10 +98,10 @@ permissions:
     resource: "*"
     effect: deny
   - action: shell
-    resource: "npm run lint *"
+    resource: "npm run lint"
     effect: allow
   - action: shell
-    resource: "npm run build *"
+    resource: "npm run build"
     effect: allow
   - action: subagent
     resource: "*"

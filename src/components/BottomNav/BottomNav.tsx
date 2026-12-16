@@ -13,6 +13,7 @@ export type TabId = "home" | "mapa" | "crear" | "amigos" | "perfil";
 type BottomNavProps = {
   active: TabId;
   onChange: (tab: TabId) => void;
+  amigosConNovedad?: boolean;
 };
 
 type TabConfig = {
@@ -28,51 +29,11 @@ type TabConfig = {
 
 /* Medido del componente "Menú" del UI Kit (barra de 412.061 x 106.071). */
 const tabs: Record<TabId, TabConfig> = {
-  home: {
-    label: "Inicio",
-    icon: homeIcon,
-    notchX: 57.5,
-    dx: 2.5,
-    dy: -19.24,
-    scale: 1.284,
-    labelY: 34.06,
-  },
-  mapa: {
-    label: "Mapa",
-    icon: mapIcon,
-    notchX: 128,
-    dx: -3.5,
-    dy: -23.3,
-    scale: 1.18,
-    labelY: 31.34,
-  },
-  crear: {
-    label: "Crear",
-    icon: createIcon,
-    notchX: 205.9,
-    dx: -0.84,
-    dy: -21.04,
-    scale: 1.352,
-    labelY: 34.61,
-  },
-  amigos: {
-    label: "Amigos",
-    icon: friendsIcon,
-    notchX: 285.4,
-    dx: 3.07,
-    dy: -21.33,
-    scale: 1.287,
-    labelY: 33.98,
-  },
-  perfil: {
-    label: "Perfil",
-    icon: profileIcon,
-    notchX: 358,
-    dx: 0,
-    dy: -12.69,
-    scale: 1.287,
-    labelY: 41.31,
-  },
+  home: { label: "Inicio", icon: homeIcon, notchX: 57.5, dx: 2.5, dy: -19.24, scale: 1.284, labelY: 34.06 },
+  mapa: { label: "Mapa", icon: mapIcon, notchX: 128, dx: -3.5, dy: -23.3, scale: 1.18, labelY: 31.34 },
+  crear: { label: "Crear", icon: createIcon, notchX: 205.9, dx: -0.84, dy: -21.04, scale: 1.352, labelY: 34.61 },
+  amigos: { label: "Amigos", icon: friendsIcon, notchX: 285.4, dx: 3.07, dy: -21.33, scale: 1.287, labelY: 33.98 },
+  perfil: { label: "Perfil", icon: profileIcon, notchX: 358, dx: 0, dy: -12.69, scale: 1.287, labelY: 41.31 },
 };
 
 const order: TabId[] = ["home", "mapa", "crear", "amigos", "perfil"];
@@ -164,7 +125,7 @@ function buildBarPath(notchX: number) {
   ].join(" ");
 }
 
-export function BottomNav({ active, onChange }: BottomNavProps): ReactNode {
+export function BottomNav({ active, onChange, amigosConNovedad = false }: BottomNavProps): ReactNode {
   const gradientId = useId();
   const baseGradientId = useId();
   const reduceMotion =
@@ -198,25 +159,11 @@ export function BottomNav({ active, onChange }: BottomNavProps): ReactNode {
         aria-hidden="true"
       >
         <defs>
-          <linearGradient
-            id={gradientId}
-            x1="0"
-            y1="53.0357"
-            x2="412.061"
-            y2="53.0357"
-            gradientUnits="userSpaceOnUse"
-          >
+          <linearGradient id={gradientId} x1="0" y1="53.0357" x2="412.061" y2="53.0357" gradientUnits="userSpaceOnUse">
             <stop stopColor="white" />
             <stop offset="1" stopColor="#999999" />
           </linearGradient>
-          <linearGradient
-            id={baseGradientId}
-            x1="0"
-            y1="0"
-            x2="412.061"
-            y2="106.071"
-            gradientUnits="userSpaceOnUse"
-          >
+          <linearGradient id={baseGradientId} x1="0" y1="0" x2="412.061" y2="106.071" gradientUnits="userSpaceOnUse">
             <stop stopColor="#763b53" />
             <stop offset="1" stopColor="#222255" />
           </linearGradient>
@@ -231,6 +178,7 @@ export function BottomNav({ active, onChange }: BottomNavProps): ReactNode {
         {order.map((id) => {
           const tab = tabs[id];
           const isActive = active === id;
+          const mostrarBadge = id === "amigos" && amigosConNovedad;
           return (
             <div key={id} className={styles.slot}>
               <button
@@ -238,19 +186,18 @@ export function BottomNav({ active, onChange }: BottomNavProps): ReactNode {
                 className={`${styles.item} ${isActive ? styles.active : ""}`}
                 style={
                   isActive
-                    ? ({
-                        "--dx": `${tab.dx}px`,
-                        "--dy": `${tab.dy}px`,
-                        "--scale": tab.scale,
-                      } as CSSProperties)
+                    ? ({ "--dx": `${tab.dx}px`, "--dy": `${tab.dy}px`, "--scale": tab.scale } as CSSProperties)
                     : undefined
                 }
                 data-guia={`nav-${id}`}
                 onClick={() => onChange(id)}
-                aria-label={tab.label}
+                aria-label={mostrarBadge ? "Amigos, novedades" : tab.label}
                 aria-current={isActive ? "page" : undefined}
               >
-                <img src={tab.icon} alt="" aria-hidden="true" />
+                <span className={styles.iconoWrap}>
+                  <img src={tab.icon} alt="" aria-hidden="true" />
+                  {mostrarBadge && <span className={styles.badge} aria-hidden="true" />}
+                </span>
               </button>
               <span
                 className={`${styles.label} ${isActive ? styles.labelActive : ""}`}

@@ -100,15 +100,13 @@
 
 .contadorActividad {
   position: absolute;
-  top: 2px;
-  right: 0;
-  min-width: 16px;
-  padding: 1px 3px;
-  border-radius: 8px;
+  top: 8px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
   background: var(--color-calendario-naranja);
-  color: var(--color-blanco);
-  font: var(--fw-semibold) 10px / 1.2 var(--font-body);
-  text-align: center;
+  border: 1.5px solid rgba(34, 34, 85, 0.95);
 }
 
 .actividad {

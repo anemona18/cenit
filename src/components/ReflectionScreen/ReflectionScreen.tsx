@@ -11,6 +11,7 @@ import flecha from "../../assets/figma/reflexion-flecha.svg";
 import escribir from "../../assets/figma/reflexion-escribir.svg";
 import tick from "../../assets/figma/reflexion-tick.svg";
 
+import { obtenerEstadoNotificacionesSociales } from "../../services/amigos";
 import styles from "./ReflectionScreen.module.css";
 
 type ReflectionScreenProps = {
@@ -32,6 +33,12 @@ export function ReflectionScreen({
   const [shared, setShared] = useState(false);
   const [tecladoVisible, setTecladoVisible] = useState(false);
   const [proporcionFoto, setProporcionFoto] = useState(0.774);
+  const [amigosConNovedad, setAmigosConNovedad] = useState(false);
+  useEffect(() => {
+    void obtenerEstadoNotificacionesSociales()
+      .then((e) => setAmigosConNovedad(e.totalNovedadesMenu > 0))
+      .catch(() => undefined);
+  }, []);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const textoRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -138,7 +145,7 @@ export function ReflectionScreen({
 
       {!tecladoVisible && (
         <div className={styles.navWrapper}>
-          <BottomNav active={active} onChange={onTabChange} />
+          <BottomNav active={active} onChange={onTabChange} amigosConNovedad={amigosConNovedad} />
         </div>
       )}
     </main>

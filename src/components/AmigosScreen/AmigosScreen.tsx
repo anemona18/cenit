@@ -11,26 +11,27 @@ import { BottomNav, type TabId } from "../BottomNav/BottomNav";
 import type { FocoMapa } from "../MapaScreen/MapaScreen";
 import {
   aceptarInvitacion,
-  actividadEnMisFotos,
   alternarMeGusta,
   anadirComentario,
   apodoEnCache,
   autorComentario,
   buscarPersonas,
+  consumirNotificacionSocial,
   guardarFotoCompartida,
-  idsActividadLeida,
   invitarPorPerfil,
   invitacionesRecibidas,
   leerApodo,
-  marcarActividadLeida,
+  marcarCorazonSocialVisto,
+  marcarMenuSocialVisto,
   obtenerAmigos,
+  obtenerEstadoNotificacionesSociales,
   quitarFotoCompartida,
   rechazarInvitacion,
   sincronizarPerfil,
   tomasCompartidasDe,
-  type ActividadItem,
   type Amigo,
   type Invitacion,
+  type NotificacionSocial,
   type Perfil,
   type TomaCompartida,
 } from "../../services/amigos";
@@ -158,9 +159,9 @@ export function AmigosScreen({
   >({});
   const [comentariosAbiertos, setComentariosAbiertos] = useState<string | null>(null);
   const [comentario, setComentario] = useState("");
-  const [actividad, setActividad] = useState<ActividadItem[]>([]);
+  const [notificaciones, setNotificaciones] = useState<NotificacionSocial[]>([]);
+  const [novedadesCorazon, setNovedadesCorazon] = useState(0);
   const [actividadAbierta, setActividadAbierta] = useState(false);
-  const [leidos, setLeidos] = useState<string[]>([]);
   const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(undefined);
   const [apodo, setApodo] = useState(() => apodoEnCache());
   const [nombreGuardado, setNombreGuardado] = useState(() => usuarioEnCache()?.nombre ?? "");
@@ -176,15 +177,20 @@ export function AmigosScreen({
       console.warn("[CENIT] perfil no publicado:", fallo),
     );
     try {
-      const [listaAmigos, listaInvitaciones, listaActividad, listaLeidos] =
+      const [listaAmigos, listaInvitaciones, estadoSocial] =
         await Promise.all([
           obtenerAmigos(),
           invitacionesRecibidas(),
-          actividadEnMisFotos().catch((fallo) => {
-            console.warn("[CENIT] no se pudo cargar la actividad:", fallo);
-            return [] as ActividadItem[];
+          obtenerEstadoNotificacionesSociales().catch((fallo) => {
+            console.warn("[CENIT] no se pudo cargar notificaciones sociales:", fallo);
+            return {
+              notificaciones: [] as NotificacionSocial[],
+              novedadesMenu: [] as NotificacionSocial[],
+              novedadesCorazon: [] as NotificacionSocial[],
+              totalNovedadesMenu: 0,
+              totalNovedadesCorazon: 0,
+            };
           }),
-          idsActividadLeida().catch(() => [] as string[]),
         ]);
 
       /* Los amigos y las invitaciones se muestran en cuanto llegan. Las fotos
@@ -192,8 +198,8 @@ export function AmigosScreen({
        * las fotos y el amigo tardaba mucho en aparecer. */
       setAmigos(listaAmigos);
       setInvitaciones(listaInvitaciones);
-      setActividad(listaActividad);
-      setLeidos(listaLeidos);
+      setNotificaciones(estadoSocial.notificaciones);
+      setNovedadesCorazon(estadoSocial.totalNovedadesCorazon);
 
       const grupos = await Promise.all(
         listaAmigos.map((amigo) => tomasCompartidasDe(amigo).catch(() => [])),
@@ -210,6 +216,10 @@ export function AmigosScreen({
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    void marcarMenuSocialVisto().catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     void urlDeAvatar().then(setAvatarUrl).catch(() => setAvatarUrl(null));
@@ -355,6 +365,7 @@ export function AmigosScreen({
   const aceptar = async (invitacion: Invitacion) => {
     try {
       await aceptarInvitacion(invitacion);
+      void consumirNotificacionSocial(`invitacion-${invitacion.id}`).catch(() => undefined);
       await cargar();
     } catch (fallo) {
       setMensaje(fallo instanceof Error ? fallo.message : "No se pudo aceptar.");
@@ -364,6 +375,7 @@ export function AmigosScreen({
   const rechazar = async (invitacion: Invitacion) => {
     try {
       await rechazarInvitacion(invitacion);
+      void consumirNotificacionSocial(`invitacion-${invitacion.id}`).catch(() => undefined);
       await cargar();
     } catch (fallo) {
       setMensaje(fallo instanceof Error ? fallo.message : "No se pudo rechazar.");
@@ -407,17 +419,23 @@ export function AmigosScreen({
 
   const nombreCabecera = apodo.trim() || nombreGuardado.trim() || nombreActual() || "—";
 
-  const avisosPendientes = actividad.filter((item) => !leidos.includes(item.id));
-
   const abrirActividad = () => {
-    if (!actividadAbierta && avisosPendientes.length > 0) {
-      const ids = avisosPendientes.map((item) => item.id);
-      setLeidos((lista) => Array.from(new Set([...lista, ...ids])));
-      void marcarActividadLeida(ids).catch((fallo) =>
+    if (!actividadAbierta && novedadesCorazon > 0) {
+      setNovedadesCorazon(0);
+      void marcarCorazonSocialVisto().catch((fallo) =>
         console.warn("[CENIT] no se pudo guardar la lectura de avisos:", fallo),
       );
     }
     setActividadAbierta((abierta) => !abierta);
+  };
+
+  const abrirNotificacion = (item: NotificacionSocial) => {
+    setNotificaciones((lista) => lista.filter((n) => n.id !== item.id));
+    void consumirNotificacionSocial(item.id).catch((fallo) =>
+      console.warn("[CENIT] no se pudo consumir la notificación:", fallo),
+    );
+    setActividadAbierta(false);
+    if (item.toma) onAbrirTomaPropia(item.toma);
   };
 
   return (
@@ -440,15 +458,13 @@ export function AmigosScreen({
           <button
             type="button"
             className={`${styles.corazonCabeceraBoton} ${
-              avisosPendientes.length > 0 ? styles.corazonConActividad : ""
+              novedadesCorazon > 0 ? styles.corazonConActividad : ""
             }`}
             onClick={abrirActividad}
             aria-label={
-              avisosPendientes.length > 0
-                ? `Actividad en tus fotos: ${avisosPendientes.length} interacciones nuevas`
-                : actividad.length > 0
-                  ? "Actividad en tus fotos: sin avisos nuevos"
-                  : "Sin actividad en tus fotos"
+              novedadesCorazon > 0
+                ? "Actividad en tus fotos: novedades nuevas"
+                : "Actividad en tus fotos: sin avisos nuevos"
             }
             aria-expanded={actividadAbierta}
           >
@@ -458,8 +474,8 @@ export function AmigosScreen({
               alt=""
               aria-hidden="true"
             />
-            {avisosPendientes.length > 0 && (
-              <span className={styles.contadorActividad}>{avisosPendientes.length}</span>
+            {novedadesCorazon > 0 && (
+              <span className={styles.contadorActividad} aria-hidden="true" />
             )}
           </button>
         </header>
@@ -467,20 +483,15 @@ export function AmigosScreen({
         {actividadAbierta && (
           <section className={styles.actividad} aria-label="Actividad en tus fotos">
             <h2>Actividad en tus fotos</h2>
-            {actividad.length === 0 ? (
-              <p className={styles.vacio}>
-                Aún no hay me gusta ni comentarios en tus fotos compartidas.
-              </p>
+            {notificaciones.length === 0 ? (
+              <p className={styles.vacio}>No tienes notificaciones nuevas.</p>
             ) : (
-              actividad.map((item) => (
+              notificaciones.map((item) => (
                 <button
                   type="button"
                   className={styles.actividadItem}
                   key={item.id}
-                  onClick={() => {
-                    setActividadAbierta(false);
-                    onAbrirTomaPropia(item.toma);
-                  }}
+                  onClick={() => abrirNotificacion(item)}
                 >
                   {item.texto}
                 </button>
@@ -758,7 +769,7 @@ export function AmigosScreen({
       </div>
 
       <div className={styles.navWrapper}>
-        <BottomNav active={activo} onChange={onTabChange} />
+        <BottomNav active={activo} onChange={onTabChange} amigosConNovedad={false} />
       </div>
     </main>
   );
